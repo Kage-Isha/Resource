@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ profile_user.username }} - Profile{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <!-- Profile Header -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-8 mb-6">
+        <div class="flex flex-col md:flex-row gap-6 items-center md:items-start">
+            <!-- Profile Picture -->
+            {% if profile_user.profile_picture %}
+                <img src="{{ profile_user.profile_picture.url }}" alt="{{ profile_user.username }}" class="w-32 h-32 rounded-full object-cover">
+            {% else %}
+                <div class="w-32 h-32 rounded-full bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center text-white text-4xl font-bold">
+                    {{ profile_user.get_initials }}
+                </div>
+            {% endif %}
+
+            <!-- Profile Info -->
+            <div class="flex-1 text-center md:text-left">
+                <div class="flex items-center justify-center md:justify-start gap-4 mb-2">
+                    <h1 class="text-3xl font-bold text-gray-900 dark:text-white">{{ profile_user.username }}</h1>
+                    {% if profile_user != user %}
+                    <form method="post" action="{% if is_following %}{% url 'core:unfollow_user' profile_user.username %}{% else %}{% url 'core:follow_user' profile_user.username %}{% endif %}">
+                        {% csrf_token %}
+                        <button type="submit" class="{% if is_following %}bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300{% else %}bg-primary-600 text-white{% endif %} px-4 py-2 rounded-lg font-medium hover:opacity-90 transition">
+                            {% if is_following %}Following{% else %}Follow{% endif %}
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+                
+                {% if profile_user.bio %}
+                <p class="text-gray-600 dark:text-gray-400 mb-4">{{ profile_user.bio }}</p>
+                {% endif %}
+                
+                <div class="flex flex-wrap gap-4 justify-center md:justify-start text-sm text-gray-600 dark:text-gray-400">
+                    {% if profile_user.address %}
+                    <div class="flex items-center gap-1">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <span>{{ profile_user.address }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="flex items-center gap-1">
+                        <i class="fas fa-calendar"></i>
+                        <span>Joined {{ profile_user.date_joined|date:"F Y" }}</span>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="flex gap-6 mt-6 justify-center md:justify-start">
+                    <div class="text-center">
+                        <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ posts_count }}</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Posts</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ followers_count }}</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Followers</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ following_count }}</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Following</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ profile_user.successful_donations_count|default:0 }}</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Donations</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Posts Section -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
+        <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Posts</h2>
+        
+        {% if posts %}
+            <div class="space-y-6">
+                {% for post in posts %}
+                    {% include 'core/partials/post_card.html' with post=post %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-center py-12 text-gray-500 dark:text-gray-400">
+                No posts yet
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

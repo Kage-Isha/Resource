@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Donations - BIM Resource Share{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="text-center mb-12">
+        <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-4">Study Material Sharing</h1>
+        <p class="text-xl text-gray-600 dark:text-gray-400">Donate books or PDFs, request materials, and help fellow students succeed</p>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+        <a href="{% url 'materials:browse' %}" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 hover:shadow-lg transition-shadow text-center">
+            <div class="w-16 h-16 bg-primary-100 dark:bg-primary-900/20 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-search text-primary-600 dark:text-primary-400 text-3xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Browse Materials</h3>
+            <p class="text-gray-600 dark:text-gray-400 text-sm">Find books and PDFs for your semester</p>
+        </a>
+
+        <a href="{% url 'materials:donate' %}" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 hover:shadow-lg transition-shadow text-center">
+            <div class="w-16 h-16 bg-green-100 dark:bg-green-900/20 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-plus text-green-600 dark:text-green-400 text-3xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Donate Material</h3>
+            <p class="text-gray-600 dark:text-gray-400 text-sm">Share your books or PDFs with others</p>
+        </a>
+
+        <a href="{% url 'materials:my_donations' %}" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 hover:shadow-lg transition-shadow text-center">
+            <div class="w-16 h-16 bg-orange-100 dark:bg-orange-900/20 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-box text-orange-600 dark:text-orange-400 text-3xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">My Donations</h3>
+            <p class="text-gray-600 dark:text-gray-400 text-sm">Manage your donated materials</p>
+        </a>
+
+        <a href="{% url 'materials:my_requests' %}" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 hover:shadow-lg transition-shadow text-center">
+            <div class="w-16 h-16 bg-purple-100 dark:bg-purple-900/20 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-list text-purple-600 dark:text-purple-400 text-3xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">My Requests</h3>
+            <p class="text-gray-600 dark:text-gray-400 text-sm">Track your material requests</p>
+        </a>
+    </div>
+
+    <!-- How It Works -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-8">
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">How It Works</h2>
+        <div class="grid md:grid-cols-2 gap-8">
+            <!-- For Donors -->
+            <div>
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 bg-green-100 dark:bg-green-900/20 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-heart text-green-600 dark:text-green-400"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-900 dark:text-white">For Donors</h3>
+                </div>
+                <ol class="space-y-3 text-gray-700 dark:text-gray-300">
+                    <li class="flex gap-3">
+                        <span class="font-bold text-primary-600">1.</span>
+                        <span>Upload details of your book (with photo) or PDF file</span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="font-bold text-primary-600">2.</span>
+                        <span>Receive requests from interested students</span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="font-bold text-primary-600">3.</span>
+                        <span>Approve a request and chat to coordinate handover</span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="font-bold text-primary-600">4.</span>
+                        <span>Mark as complete after handover and get feedback</span>
+                    </li>
+                </ol>
+            </div>
+
+            <!-- For Requesters -->
+            <div>
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900/20 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-book-open text-primary-600 dark:text-primary-400"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-900 dark:text-white">For Requesters</h3>
+                </div>
+                <ol class="space-y-3 text-gray-700 dark:text-gray-300">
+                    <li class="flex gap-3">
+                        <span class="font-bold text-primary-600">1.</span>
+                        <span>Browse materials for your semester and course</span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="font-bold text-primary-600">2.</span>
+                        <span>Request a book (within 5km) or download a PDF</span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="font-bold text-primary-600">3.</span>
+                        <span>Wait for donor approval and chat to coordinate</span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="font-bold text-primary-600">4.</span>
+                        <span>Confirm receipt and leave feedback for the donor</span>
+                    </li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

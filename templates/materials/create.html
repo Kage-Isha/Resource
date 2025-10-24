@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Donate Material - BIM Resource Share{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-8">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">Donate Material</h1>
+        <p class="text-gray-600 dark:text-gray-400">Share your study materials with fellow students</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-8 space-y-6" x-data="{ materialType: 'book', imagePreview: null, pdfFile: null }">
+        {% csrf_token %}
+        
+        <!-- Material Type -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                Material Type *
+            </label>
+            <div class="grid grid-cols-2 gap-4">
+                <button type="button" 
+                        @click="materialType = 'book'"
+                        :class="materialType === 'book' ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'"
+                        class="p-6 border-2 rounded-lg transition-all">
+                    <i class="fas fa-book text-3xl mb-2" :class="materialType === 'book' ? 'text-primary-600' : 'text-gray-600 dark:text-gray-400'"></i>
+                    <p class="font-medium text-gray-900 dark:text-white">Physical Book</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">Location-based sharing</p>
+                </button>
+                <button type="button" 
+                        @click="materialType = 'pdf'"
+                        :class="materialType === 'pdf' ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'"
+                        class="p-6 border-2 rounded-lg transition-all">
+                    <i class="fas fa-file-pdf text-3xl mb-2" :class="materialType === 'pdf' ? 'text-primary-600' : 'text-gray-600 dark:text-gray-400'"></i>
+                    <p class="font-medium text-gray-900 dark:text-white">PDF Document</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">Digital download</p>
+                </button>
+            </div>
+            <input type="hidden" name="material_type" :value="materialType">
+        </div>
+
+        <!-- Title -->
+        <div>
+            <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Title *
+            </label>
+            <input type="text" 
+                   id="title" 
+                   name="title" 
+                   required
+                   placeholder="e.g., Data Structures and Algorithms"
+                   class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+        </div>
+
+        <!-- Description -->
+        <div>
+            <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Description
+            </label>
+            <textarea id="description" 
+                      name="description" 
+                      rows="3"
+                      placeholder="Add any additional details about the material..."
+                      class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"></textarea>
+        </div>
+
+        <!-- Semester and Course -->
+        <div class="grid md:grid-cols-2 gap-4">
+            <div>
+                <label for="semester" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Semester *
+                </label>
+                <select id="semester" 
+                        name="semester" 
+                        required
+                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+                    <option value="">Select Semester</option>
+                    {% for sem in "12345678" %}
+                    <option value="{{ sem }}">Semester {{ sem }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="course" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Course *
+                </label>
+                <input type="text" 
+                       id="course" 
+                       name="course" 
+                       required
+                       placeholder="e.g., Computer Science"
+                       class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+            </div>
+        </div>
+
+        <!-- Subject -->
+        <div>
+            <label for="subject" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Subject
+            </label>
+            <input type="text" 
+                   id="subject" 
+                   name="subject" 
+                   placeholder="e.g., Programming, Mathematics"
+                   class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+        </div>
+
+        <!-- File Upload -->
+        <div x-show="materialType === 'book'">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Book Image *
+            </label>
+            <div x-show="!imagePreview">
+                <label class="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg hover:border-primary-500 cursor-pointer transition-all">
+                    <i class="fas fa-cloud-upload-alt text-5xl text-gray-400 mb-2"></i>
+                    <p class="text-gray-600 dark:text-gray-400">Click to upload book image</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-500 mt-1">PNG, JPG up to 10MB</p>
+                    <input type="file" 
+                           name="book_image" 
+                           accept="image/*"
+                           @change="imagePreview = URL.createObjectURL($event.target.files[0])"
+                           class="hidden">
+                </label>
+            </div>
+            <div x-show="imagePreview" class="relative">
+                <img :src="imagePreview" alt="Preview" class="w-full h-64 object-cover rounded-lg">
+                <button type="button" 
+                        @click="imagePreview = null; $el.previousElementSibling.querySelector('input').value = ''"
+                        class="absolute top-2 right-2 px-3 py-1 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+                    Remove
+                </button>
+            </div>
+        </div>
+
+        <div x-show="materialType === 'pdf'">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                PDF File *
+            </label>
+            <div x-show="!pdfFile">
+                <label class="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg hover:border-primary-500 cursor-pointer transition-all">
+                    <i class="fas fa-cloud-upload-alt text-5xl text-gray-400 mb-2"></i>
+                    <p class="text-gray-600 dark:text-gray-400">Click to upload PDF file</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-500 mt-1">PDF up to 50MB</p>
+                    <input type="file" 
+                           name="pdf_file" 
+                           accept=".pdf"
+                           @change="pdfFile = $event.target.files[0]"
+                           class="hidden">
+                </label>
+            </div>
+            <div x-show="pdfFile" class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-file-pdf text-2xl text-red-600"></i>
+                    <div>
+                        <p class="font-medium text-gray-900 dark:text-white" x-text="pdfFile?.name"></p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400" x-text="pdfFile ? (pdfFile.size / 1024 / 1024).toFixed(2) + ' MB' : ''"></p>
+                    </div>
+                </div>
+                <button type="button" 
+                        @click="pdfFile = null; $el.parentElement.previousElementSibling.querySelector('input').value = ''"
+                        class="px-3 py-1 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+                    Remove
+                </button>
+            </div>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+            Donate Material
+        </button>
+    </form>
+</div>
+{% endblock %}

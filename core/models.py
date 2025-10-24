@@ -1,0 +1,399 @@
+from django.db import models
+from django.utils import timezone
+from django.utils.text import slugify
+from django.urls import reverse
+from django.conf import settings
+from django.core.validators import FileExtensionValidator
+import uuid
+import os
+
+# Media type choices
+MEDIA_TYPE_CHOICES = [
+    ('image', 'Image'),
+    ('video', 'Video'),
+]
+
+def get_media_upload_path(instance, filename):
+    """Generate file path for uploaded media"""
+    try:
+        ext = filename.split('.')[-1].lower()
+        filename = f"{uuid.uuid4().hex[:10]}.{ext}"
+        return os.path.join('posts', str(instance.author.id), filename)
+    except Exception as e:
+        # Fallback to a default path if there's an error
+        return os.path.join('posts', 'default', f"{uuid.uuid4().hex[:10]}_{filename}")
+
+class Post(models.Model):
+    """Model for user posts that can contain text, images, or videos."""
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='posts'
+    )
+    content = models.TextField(blank=True, help_text="Post content (text)")
+    media_file = models.FileField(
+        upload_to=get_media_upload_path,
+        blank=True,
+        null=True,
+        validators=[
+            FileExtensionValidator(
+                allowed_extensions=['jpg', 'jpeg', 'png', 'gif', 'mp4', 'mov', 'avi', 'webm'],
+                message='Only image (jpg, jpeg, png, gif) and video (mp4, mov, avi, webm) files are allowed.'
+            )
+        ],
+        help_text="Upload an image or video file"
+    )
+    media_type = models.CharField(
+        max_length=10,
+        choices=MEDIA_TYPE_CHOICES,
+        blank=True,
+        null=True,
+        help_text="Type of media (image or video)"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    likes = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name='liked_posts',
+        through='Like',
+        blank=True
+    )
+    slug = models.SlugField(max_length=255, unique=True, blank=True)
+    location = models.CharField(max_length=255, blank=True, null=True)
+    like_count = models.PositiveIntegerField(default=0, db_index=True)
+    comment_count = models.PositiveIntegerField(default=0, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['-created_at']),
+            models.Index(fields=['author']),
+            models.Index(fields=['like_count']),
+            models.Index(fields=['comment_count']),
+        ]
+
+    def __str__(self):
+        return f"{self.author.username}'s post - {self.created_at.strftime('%Y-%m-%d %H:%M')}"
+
+    def save(self, *args, **kwargs):
+        try:
+            # Generate slug if not exists
+            if not self.slug:
+                self.slug = f"{self.author.username}-{uuid.uuid4().hex[:8]}"
+            
+            # Set media type based on file extension if media_file is provided
+            if self.media_file:
+                try:
+                    ext = self.media_file.name.split('.')[-1].lower()
+                    if ext in ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']:
+                        self.media_type = 'image'
+                    elif ext in ['mp4', 'mov', 'avi', 'webm', 'mkv', 'flv']:
+                        self.media_type = 'video'
+                except Exception:
+                    pass  # If there's an error, media_type will remain None
+            
+            super().save(*args, **kwargs)
+        except Exception as e:
+            raise ValueError(f"Error saving post: {str(e)}")
+
+    def get_absolute_url(self):
+        return reverse('post_detail', kwargs={'slug': self.slug})
+
+    def update_like_count(self):
+        """Update the cached like count"""
+        try:
+            self.like_count = self.likes.count()
+            self.save(update_fields=['like_count'])
+            return self.like_count
+        except Exception as e:
+            print(f"Error updating like count: {e}")
+            return self.like_count
+
+    def update_comment_count(self):
+        """Update the cached comment count"""
+        try:
+            self.comment_count = self.comments.count()
+            self.save(update_fields=['comment_count'])
+            return self.comment_count
+        except Exception as e:
+            print(f"Error updating comment count: {e}")
+            return self.comment_count
+
+    def get_likes_count(self):
+        """Get the like count, using cached value"""
+        return self.like_count
+
+    def get_comments_count(self):
+        """Get the comment count, using cached value"""
+        return self.comment_count
+
+    def is_video(self):
+        return self.media_type == 'video'
+
+    def is_image(self):
+        return self.media_type == 'image'
+
+class Like(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='user_likes')
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='post_likes')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'post')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username} likes {self.post}"
+
+    def save(self, *args, **kwargs):
+        try:
+            super().save(*args, **kwargs)
+            self.post.update_like_count()
+        except Exception as e:
+            print(f"Error saving like: {e}")
+            raise
+
+    def delete(self, *args, **kwargs):
+        try:
+            post = self.post
+            super().delete(*args, **kwargs)
+            post.update_like_count()
+        except Exception as e:
+            print(f"Error deleting like: {e}")
+            raise
+
+class Comment(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='comments')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='comments')
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.author.username}'s comment on {self.post}"
+
+    def save(self, *args, **kwargs):
+        try:
+            super().save(*args, **kwargs)
+            self.post.update_comment_count()
+        except Exception as e:
+            print(f"Error saving comment: {e}")
+            raise
+
+    def delete(self, *args, **kwargs):
+        try:
+            post = self.post
+            super().delete(*args, **kwargs)
+            post.update_comment_count()
+        except Exception as e:
+            print(f"Error deleting comment: {e}")
+            raise
+
+    def is_reply(self):
+        return self.parent is not None
+
+    def get_replies(self):
+        return Comment.objects.filter(parent=self)
+
+class UserFollowing(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='following')
+    following_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='followers')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'following_user')
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'following_user']),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} follows {self.following_user.username}"
+    
+    @staticmethod
+    def is_following(user, target_user):
+        """Check if user is following target_user"""
+        return UserFollowing.objects.filter(user=user, following_user=target_user).exists()
+    
+    @staticmethod
+    def are_mutual_followers(user1, user2):
+        """Check if two users follow each other (required for chat)"""
+        return (UserFollowing.objects.filter(user=user1, following_user=user2).exists() and
+                UserFollowing.objects.filter(user=user2, following_user=user1).exists())
+
+
+class Conversation(models.Model):
+    """Model for chat conversations between users who follow each other"""
+    participants = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='conversations')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    last_message = models.ForeignKey('Message', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    
+    class Meta:
+        ordering = ['-updated_at']
+        indexes = [
+            models.Index(fields=['-updated_at']),
+        ]
+    
+    def __str__(self):
+        usernames = [user.username for user in self.participants.all()[:2]]
+        return f"Conversation: {' & '.join(usernames)}"
+    
+    def get_other_participant(self, user):
+        """Get the other participant in the conversation"""
+        return self.participants.exclude(id=user.id).first()
+    
+    def can_user_access(self, user):
+        """Check if user can access this conversation (must be participant and mutual followers)"""
+        if not self.participants.filter(id=user.id).exists():
+            return False
+        
+        other_user = self.get_other_participant(user)
+        if not other_user:
+            return False
+        
+        return UserFollowing.are_mutual_followers(user, other_user)
+    
+    @staticmethod
+    def get_or_create_conversation(user1, user2):
+        """Get or create a conversation between two users if they follow each other"""
+        if not UserFollowing.are_mutual_followers(user1, user2):
+            return None, False
+        
+        # Check if conversation already exists
+        conversation = Conversation.objects.filter(
+            participants=user1
+        ).filter(
+            participants=user2
+        ).first()
+        
+        if conversation:
+            return conversation, False
+        
+        # Create new conversation
+        conversation = Conversation.objects.create()
+        conversation.participants.add(user1, user2)
+        return conversation, True
+
+
+class Message(models.Model):
+    """Model for individual messages in a conversation"""
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name='messages')
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_messages')
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+    
+    # Optional: Support for media messages
+    media_file = models.FileField(
+        upload_to='chat_media/%Y/%m/%d/',
+        blank=True,
+        null=True,
+        validators=[
+            FileExtensionValidator(
+                allowed_extensions=['jpg', 'jpeg', 'png', 'gif', 'mp4', 'mov', 'pdf', 'doc', 'docx'],
+                message='Only image, video, and document files are allowed.'
+            )
+        ]
+    )
+    
+    class Meta:
+        ordering = ['created_at']
+        indexes = [
+            models.Index(fields=['conversation', 'created_at']),
+            models.Index(fields=['sender']),
+            models.Index(fields=['is_read']),
+        ]
+    
+    def __str__(self):
+        return f"Message from {self.sender.username} at {self.created_at}"
+    
+    def save(self, *args, **kwargs):
+        try:
+            super().save(*args, **kwargs)
+            # Update conversation's last_message and updated_at
+            self.conversation.last_message = self
+            self.conversation.save(update_fields=['last_message', 'updated_at'])
+        except Exception as e:
+            print(f"Error saving message: {e}")
+            raise
+    
+    def mark_as_read(self):
+        """Mark message as read"""
+        if not self.is_read:
+            self.is_read = True
+            self.read_at = timezone.now()
+            self.save(update_fields=['is_read', 'read_at'])
+
+
+class MessageReadReceipt(models.Model):
+    """Track when users read messages"""
+    message = models.ForeignKey(Message, on_delete=models.CASCADE, related_name='read_receipts')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='message_reads')
+    read_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        unique_together = ('message', 'user')
+        ordering = ['-read_at']
+    
+    def __str__(self):
+        return f"{self.user.username} read message at {self.read_at}"
+
+
+class Notification(models.Model):
+    """Model for user notifications"""
+    NOTIFICATION_TYPES = [
+        ('follow', 'New Follower'),
+        ('like', 'Post Liked'),
+        ('comment', 'New Comment'),
+        ('message', 'New Message'),
+    ]
+    
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='notifications'
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='sent_notifications',
+        null=True,
+        blank=True
+    )
+    notification_type = models.CharField(max_length=20, choices=NOTIFICATION_TYPES)
+    message = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    # Optional: Link to related objects
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, null=True, blank=True, related_name='notifications')
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True, blank=True, related_name='notifications')
+    
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['recipient', '-created_at']),
+            models.Index(fields=['is_read']),
+        ]
+    
+    def __str__(self):
+        return f"Notification for {self.recipient.username}: {self.notification_type}"
+    
+    def mark_as_read(self):
+        """Mark notification as read"""
+        if not self.is_read:
+            self.is_read = True
+            self.save(update_fields=['is_read'])
+
+
+# Import material models
+from .material_models import (
+    StudyMaterial, MaterialRequest, MaterialDownload,
+    MATERIAL_TYPE_CHOICES, SEMESTER_CHOICES, REQUEST_STATUS_CHOICES
+)

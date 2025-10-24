@@ -1,0 +1,978 @@
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.core.paginator import Paginator
+from django.http import JsonResponse
+from rest_framework import viewsets, status, generics
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.pagination import PageNumberPagination
+from django.contrib.auth import get_user_model
+from django.db.models import Q, Count, Exists, OuterRef
+from .models import (
+    Post, Like, Comment, UserFollowing, 
+    Conversation, Message, MessageReadReceipt, Notification
+)
+from .serializers import (
+    PostSerializer, LikeSerializer, CommentSerializer,
+    UserFollowingSerializer, ConversationSerializer,
+    MessageSerializer, UserSerializer
+)
+
+User = get_user_model()
+
+
+# ============= Template-Based Views =============
+
+def home_view(request):
+    """Home page"""
+    return render(request, 'core/home.html')
+
+
+def about_view(request):
+    """About page"""
+    return render(request, 'core/about.html')
+
+
+def contact_view(request):
+    """Contact page"""
+    return render(request, 'core/contact.html')
+
+
+def faq_view(request):
+    """FAQ page"""
+    return render(request, 'core/faq.html')
+
+
+def privacy_view(request):
+    """Privacy policy page"""
+    return render(request, 'core/privacy.html')
+
+
+def terms_view(request):
+    """Terms of service page"""
+    return render(request, 'core/terms.html')
+
+
+@login_required
+def feed_view(request):
+    """Feed page showing posts from followed users"""
+    following_ids = UserFollowing.objects.filter(
+        user=request.user
+    ).values_list('following_user_id', flat=True)
+    
+    posts = Post.objects.filter(
+        author_id__in=following_ids
+    ).select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
+    
+    # Add is_liked and is_following attributes to each post
+    for post in posts:
+        post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
+        post.is_following = UserFollowing.objects.filter(
+            user=request.user, 
+            following_user=post.author
+        ).exists()
+    
+    return render(request, 'core/feed.html', {'posts': posts})
+
+
+@login_required
+def explore_view(request):
+    """Explore page showing all posts"""
+    search_query = request.GET.get('search', '').strip()
+    
+    posts = Post.objects.select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
+    
+    # Add is_liked and is_following attributes to each post
+    for post in posts:
+        post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
+        post.is_following = UserFollowing.objects.filter(
+            user=request.user, 
+            following_user=post.author
+        ).exists()
+    
+    # Pagination
+    paginator = Paginator(posts, 20)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+    
+    # Search users if query provided
+    search_results = []
+    if search_query:
+        search_results = User.objects.filter(
+            Q(username__icontains=search_query) | 
+            Q(first_name__icontains=search_query) | 
+            Q(last_name__icontains=search_query)
+        ).exclude(id=request.user.id)[:10]
+        
+        # Check if current user is following each result
+        for user in search_results:
+            user.is_following = UserFollowing.objects.filter(
+                user=request.user,
+                following_user=user
+            ).exists()
+    
+    return render(request, 'core/explore.html', {
+        'posts': page_obj,
+        'is_paginated': paginator.num_pages > 1,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'search_results': search_results
+    })
+
+
+@login_required
+def profile_view(request, username):
+    """User profile page"""
+    profile_user = get_object_or_404(User, username=username)
+    posts = Post.objects.filter(author=profile_user).select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
+    
+    # Add is_liked attribute to each post
+    for post in posts:
+        post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
+    
+    is_following = UserFollowing.is_following(request.user, profile_user) if profile_user != request.user else False
+    
+    context = {
+        'profile_user': profile_user,
+        'posts': posts,
+        'posts_count': posts.count(),
+        'followers_count': profile_user.followers.count(),
+        'following_count': profile_user.following.count(),
+        'is_following': is_following,
+    }
+    return render(request, 'core/profile.html', context)
+
+
+@login_required
+def create_post_view(request):
+    """Create a new post"""
+    if request.method == 'POST':
+        content = request.POST.get('content', '').strip()
+        media_file = request.FILES.get('media_file')
+        
+        if not content and not media_file:
+            messages.error(request, 'Please add some content or media')
+            return redirect('core:feed')
+        
+        # Determine media type
+        media_type = None
+        if media_file:
+            if media_file.content_type.startswith('image/'):
+                media_type = 'image'
+            elif media_file.content_type.startswith('video/'):
+                media_type = 'video'
+        
+        post = Post.objects.create(
+            author=request.user,
+            content=content,
+            media_file=media_file,
+            media_type=media_type
+        )
+        
+        messages.success(request, 'Post created successfully!')
+        return redirect('core:feed')
+    
+    return redirect('core:feed')
+
+
+@login_required
+def delete_post_view(request, slug):
+    """Delete a post"""
+    post = get_object_or_404(Post, slug=slug, author=request.user)
+    
+    if request.method == 'POST':
+        post.delete()
+        messages.success(request, 'Post deleted successfully!')
+    
+    return redirect('core:feed')
+
+
+@login_required
+def like_post_view(request, slug):
+    """Like a post"""
+    post = get_object_or_404(Post, slug=slug)
+    
+    if request.method == 'POST':
+        Like.objects.get_or_create(user=request.user, post=post)
+        messages.success(request, 'Post liked!')
+    
+    return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
+
+
+@login_required
+def unlike_post_view(request, slug):
+    """Unlike a post"""
+    post = get_object_or_404(Post, slug=slug)
+    
+    if request.method == 'POST':
+        Like.objects.filter(user=request.user, post=post).delete()
+        messages.success(request, 'Post unliked!')
+    
+    return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
+
+
+@login_required
+def create_comment_view(request, slug):
+    """Create a comment on a post"""
+    import random
+    post = get_object_or_404(Post, slug=slug)
+    
+    if request.method == 'POST':
+        content = request.POST.get('content', '').strip()
+        
+        if content:
+            Comment.objects.create(
+                author=request.user,
+                post=post,
+                content=content
+            )
+            
+            # Create notification for post author (randomly, like Facebook)
+            # Only notify if commenter is not the post author
+            if request.user != post.author and random.choice([True, False]):
+                from .models import Notification
+                Notification.objects.create(
+                    recipient=post.author,
+                    sender=request.user,
+                    notification_type='comment',
+                    message=f'{request.user.username} commented on your post',
+                    post=post
+                )
+    
+    return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
+
+
+@login_required
+def delete_comment_view(request, comment_id):
+    """Delete a comment"""
+    comment = get_object_or_404(Comment, id=comment_id, author=request.user)
+    
+    if request.method == 'POST':
+        comment.delete()
+        messages.success(request, 'Comment deleted!')
+    
+    return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
+
+
+@login_required
+def follow_user_view(request, username):
+    """Follow a user"""
+    user_to_follow = get_object_or_404(User, username=username)
+    
+    if request.method == 'POST' and user_to_follow != request.user:
+        following, created = UserFollowing.objects.get_or_create(
+            user=request.user,
+            following_user=user_to_follow
+        )
+        
+        # Create notification for the followed user (only for follows, not messages)
+        if created:
+            from .models import Notification
+            Notification.objects.create(
+                recipient=user_to_follow,
+                sender=request.user,
+                notification_type='follow',
+                message=f'{request.user.username} started following you'
+            )
+        
+        messages.success(request, f'You are now following {username}!')
+    
+    return redirect(request.META.get('HTTP_REFERER', 'core:profile', args=[username]))
+
+
+@login_required
+def unfollow_user_view(request, username):
+    """Unfollow a user"""
+    user_to_unfollow = get_object_or_404(User, username=username)
+    
+    if request.method == 'POST':
+        UserFollowing.objects.filter(
+            user=request.user,
+            following_user=user_to_unfollow
+        ).delete()
+        messages.success(request, f'You unfollowed {username}!')
+    
+    return redirect(request.META.get('HTTP_REFERER', 'core:profile', args=[username]))
+
+
+@login_required
+def notifications_view(request):
+    """View all notifications for the current user"""
+    notifications = Notification.objects.filter(
+        recipient=request.user
+    ).select_related('sender', 'post', 'comment').order_by('-created_at')[:50]
+    
+    # Check if user is following back the sender for follow notifications
+    for notification in notifications:
+        if notification.notification_type == 'follow' and notification.sender:
+            notification.is_following_back = UserFollowing.objects.filter(
+                user=request.user,
+                following_user=notification.sender
+            ).exists()
+    
+    # Mark all as read when viewing
+    Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
+    
+    return render(request, 'core/notifications.html', {'notifications': notifications})
+
+
+@login_required
+def mark_notification_read(request, notification_id):
+    """Mark a single notification as read"""
+    notification = get_object_or_404(Notification, id=notification_id, recipient=request.user)
+    notification.mark_as_read()
+    return JsonResponse({'status': 'success'})
+
+
+@login_required
+def get_unread_notifications_count(request):
+    """Get count of unread notifications"""
+    count = Notification.objects.filter(recipient=request.user, is_read=False).count()
+    return JsonResponse({'count': count})
+
+
+@login_required
+def followers_list_view(request, username):
+    """View list of followers for a user"""
+    profile_user = get_object_or_404(User, username=username)
+    
+    # Get all followers
+    followers = UserFollowing.objects.filter(
+        following_user=profile_user
+    ).select_related('user').order_by('-created_at')
+    
+    # Check if current user is following each follower
+    for follower in followers:
+        follower.is_following = UserFollowing.objects.filter(
+            user=request.user,
+            following_user=follower.user
+        ).exists()
+    
+    return render(request, 'core/followers_list.html', {
+        'profile_user': profile_user,
+        'followers': followers,
+        'is_followers': True
+    })
+
+
+@login_required
+def following_list_view(request, username):
+    """View list of users being followed"""
+    profile_user = get_object_or_404(User, username=username)
+    
+    # Get all following
+    following = UserFollowing.objects.filter(
+        user=profile_user
+    ).select_related('following_user').order_by('-created_at')
+    
+    # Check if current user is following each user
+    for follow in following:
+        follow.is_following = UserFollowing.objects.filter(
+            user=request.user,
+            following_user=follow.following_user
+        ).exists()
+    
+    return render(request, 'core/following_list.html', {
+        'profile_user': profile_user,
+        'following': following,
+        'is_followers': False
+    })
+
+
+@login_required
+def chat_view(request):
+    """Chat page showing all conversations and mutual followers"""
+    conversations = Conversation.objects.filter(
+        participants=request.user
+    ).prefetch_related('participants', 'last_message').order_by('-updated_at')
+    
+    # Add other_participant to each conversation
+    for conv in conversations:
+        conv.other_participant = conv.participants.exclude(id=request.user.id).first()
+    
+    # Get mutual followers (users who follow each other)
+    # Users that the current user follows
+    following_ids = UserFollowing.objects.filter(user=request.user).values_list('following_user_id', flat=True)
+    
+    # Users who follow the current user AND are followed by the current user (mutual)
+    mutual_followers = User.objects.filter(
+        id__in=following_ids,
+        following__following_user=request.user
+    ).exclude(id=request.user.id).distinct()
+    
+    # Check if conversation exists with each mutual follower
+    conversation_user_ids = set()
+    for conv in conversations:
+        if conv.other_participant:
+            conversation_user_ids.add(conv.other_participant.id)
+    
+    # Filter out users who already have conversations
+    available_mutual_followers = [user for user in mutual_followers if user.id not in conversation_user_ids]
+    
+    return render(request, 'core/chat.html', {
+        'conversations': conversations,
+        'mutual_followers': available_mutual_followers
+    })
+
+
+@login_required
+def chat_conversation_view(request, conversation_id):
+    """Chat page for a specific conversation"""
+    # Handle new conversation creation
+    if conversation_id == 0:
+        username = request.GET.get('username')
+        if username:
+            other_user = get_object_or_404(User, username=username)
+            # Check if they are mutual followers
+            if UserFollowing.are_mutual_followers(request.user, other_user):
+                conversation, created = Conversation.get_or_create_conversation(request.user, other_user)
+                if conversation:
+                    return redirect('core:chat_conversation', conversation_id=conversation.id)
+            messages.error(request, 'You can only chat with mutual followers')
+            return redirect('core:chat')
+    
+    conversation = get_object_or_404(Conversation, id=conversation_id)
+    
+    if not conversation.can_user_access(request.user):
+        messages.error(request, 'You do not have access to this conversation')
+        return redirect('core:chat')
+    
+    conversations = Conversation.objects.filter(
+        participants=request.user
+    ).prefetch_related('participants', 'last_message').order_by('-updated_at')
+    
+    # Add other_participant to each conversation
+    for conv in conversations:
+        conv.other_participant = conv.participants.exclude(id=request.user.id).first()
+    
+    # Get mutual followers for sidebar
+    following_ids = UserFollowing.objects.filter(user=request.user).values_list('following_user_id', flat=True)
+    mutual_followers = User.objects.filter(
+        id__in=following_ids,
+        following__following_user=request.user
+    ).exclude(id=request.user.id).distinct()
+    
+    conversation_user_ids = set()
+    for conv in conversations:
+        if conv.other_participant:
+            conversation_user_ids.add(conv.other_participant.id)
+    
+    available_mutual_followers = [user for user in mutual_followers if user.id not in conversation_user_ids]
+    
+    # Get messages for selected conversation
+    messages_list = Message.objects.filter(
+        conversation=conversation
+    ).select_related('sender').order_by('created_at')
+    
+    # Mark messages as read
+    Message.objects.filter(
+        conversation=conversation,
+        is_read=False
+    ).exclude(sender=request.user).update(is_read=True)
+    
+    context = {
+        'conversations': conversations,
+        'selected_conversation': conversation,
+        'messages': messages_list,
+        'mutual_followers': available_mutual_followers,
+    }
+    
+    return render(request, 'core/chat.html', context)
+
+
+@login_required
+def send_message_http(request, conversation_id):
+    """HTTP endpoint to send a message"""
+    if request.method == 'POST':
+        import json
+        try:
+            data = json.loads(request.body)
+            content = data.get('content', '').strip()
+            
+            if not content:
+                return JsonResponse({'status': 'error', 'message': 'Message cannot be empty'}, status=400)
+            
+            conversation = get_object_or_404(Conversation, id=conversation_id)
+            
+            if not conversation.can_user_access(request.user):
+                return JsonResponse({'status': 'error', 'message': 'Access denied'}, status=403)
+            
+            message = Message.objects.create(
+                conversation=conversation,
+                sender=request.user,
+                content=content
+            )
+            
+            return JsonResponse({
+                'status': 'success',
+                'message': {
+                    'id': message.id,
+                    'content': message.content,
+                    'sender_id': message.sender.id,
+                    'created_at': message.created_at.isoformat(),
+                }
+            })
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+    
+    return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=405)
+
+
+# ============= Follow System Views =============
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def follow_user(request, username):
+    """Follow a user"""
+    try:
+        user_to_follow = User.objects.get(username=username)
+        
+        if user_to_follow == request.user:
+            return Response(
+                {'error': 'You cannot follow yourself'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Check if already following
+        if UserFollowing.is_following(request.user, user_to_follow):
+            return Response(
+                {'error': 'You are already following this user'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Create follow relationship
+        UserFollowing.objects.create(
+            user=request.user,
+            following_user=user_to_follow
+        )
+        
+        # Check if mutual follow
+        is_mutual = UserFollowing.are_mutual_followers(request.user, user_to_follow)
+        
+        return Response({
+            'success': True,
+            'following': True,
+            'is_mutual': is_mutual,
+            'followers_count': user_to_follow.followers.count(),
+            'message': 'Successfully followed user' + (' - You can now chat!' if is_mutual else '')
+        }, status=status.HTTP_201_CREATED)
+        
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'User not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def unfollow_user(request, username):
+    """Unfollow a user"""
+    try:
+        user_to_unfollow = User.objects.get(username=username)
+        
+        follow = UserFollowing.objects.filter(
+            user=request.user,
+            following_user=user_to_unfollow
+        ).first()
+        
+        if not follow:
+            return Response(
+                {'error': 'You are not following this user'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        follow.delete()
+        
+        return Response({
+            'success': True,
+            'following': False,
+            'followers_count': user_to_unfollow.followers.count(),
+            'message': 'Successfully unfollowed user'
+        }, status=status.HTTP_200_OK)
+        
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'User not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def check_following_status(request, username):
+    """Check if current user is following another user"""
+    try:
+        target_user = User.objects.get(username=username)
+        
+        is_following = UserFollowing.is_following(request.user, target_user)
+        is_mutual = UserFollowing.are_mutual_followers(request.user, target_user)
+        
+        return Response({
+            'following': is_following,
+            'is_mutual': is_mutual,
+            'can_chat': is_mutual,
+            'followers_count': target_user.followers.count(),
+            'following_count': target_user.following.count()
+        })
+        
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'User not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_followers(request, username):
+    """Get list of followers for a user"""
+    try:
+        user = User.objects.get(username=username)
+        followers = UserFollowing.objects.filter(following_user=user).select_related('user')
+        
+        serializer = UserFollowingSerializer(followers, many=True, context={'request': request})
+        
+        return Response({
+            'count': followers.count(),
+            'followers': serializer.data
+        })
+        
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'User not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_following(request, username):
+    """Get list of users that a user is following"""
+    try:
+        user = User.objects.get(username=username)
+        following = UserFollowing.objects.filter(user=user).select_related('following_user')
+        
+        serializer = UserFollowingSerializer(following, many=True, context={'request': request})
+        
+        return Response({
+            'count': following.count(),
+            'following': serializer.data
+        })
+        
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'User not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_mutual_followers(request):
+    """Get list of mutual followers (users you can chat with)"""
+    # Get users where both follow each other
+    following_ids = UserFollowing.objects.filter(
+        user=request.user
+    ).values_list('following_user_id', flat=True)
+    
+    mutual_followers = User.objects.filter(
+        id__in=following_ids,
+        following__following_user=request.user
+    ).distinct()
+    
+    serializer = UserSerializer(mutual_followers, many=True, context={'request': request})
+    
+    return Response({
+        'count': mutual_followers.count(),
+        'mutual_followers': serializer.data
+    })
+
+
+# ============= Chat System Views =============
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_conversations(request):
+    """Get all conversations for the current user"""
+    conversations = Conversation.objects.filter(
+        participants=request.user
+    ).prefetch_related('participants', 'last_message')
+    
+    serializer = ConversationSerializer(
+        conversations, 
+        many=True, 
+        context={'request': request}
+    )
+    
+    return Response({
+        'count': conversations.count(),
+        'conversations': serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def create_or_get_conversation(request, username):
+    """Create or get a conversation with another user"""
+    try:
+        other_user = User.objects.get(username=username)
+        
+        if other_user == request.user:
+            return Response(
+                {'error': 'You cannot chat with yourself'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Check if users are mutual followers
+        if not UserFollowing.are_mutual_followers(request.user, other_user):
+            return Response(
+                {'error': 'You can only chat with mutual followers'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # Get or create conversation
+        conversation, created = Conversation.get_or_create_conversation(
+            request.user, other_user
+        )
+        
+        if conversation is None:
+            return Response(
+                {'error': 'Cannot create conversation'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        serializer = ConversationSerializer(conversation, context={'request': request})
+        
+        return Response({
+            'conversation': serializer.data,
+            'created': created
+        }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+        
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'User not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_conversation_messages(request, conversation_id):
+    """Get all messages in a conversation"""
+    try:
+        conversation = Conversation.objects.get(id=conversation_id)
+        
+        # Check if user can access this conversation
+        if not conversation.can_user_access(request.user):
+            return Response(
+                {'error': 'You do not have access to this conversation'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # Get all messages
+        messages_list = Message.objects.filter(
+            conversation=conversation
+        ).select_related('sender').order_by('created_at')
+        
+        # Return simple JSON format for easy parsing
+        messages_data = [{
+            'id': msg.id,
+            'content': msg.content,
+            'sender_id': msg.sender.id,
+            'created_at': msg.created_at.isoformat(),
+        } for msg in messages_list]
+        
+        return Response({
+            'messages': messages_data
+        })
+        
+    except Conversation.DoesNotExist:
+        return Response(
+            {'error': 'Conversation not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def send_message(request, conversation_id):
+    """Send a message in a conversation"""
+    try:
+        conversation = Conversation.objects.get(id=conversation_id)
+        
+        # Check if user can access this conversation
+        if not conversation.can_user_access(request.user):
+            return Response(
+                {'error': 'You do not have access to this conversation'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        content = request.data.get('content', '').strip()
+        
+        if not content:
+            return Response(
+                {'error': 'Message content cannot be empty'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Create message
+        message = Message.objects.create(
+            conversation=conversation,
+            sender=request.user,
+            content=content
+        )
+        
+        serializer = MessageSerializer(message, context={'request': request})
+        
+        return Response({
+            'message': serializer.data
+        }, status=status.HTTP_201_CREATED)
+        
+    except Conversation.DoesNotExist:
+        return Response(
+            {'error': 'Conversation not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def mark_messages_as_read(request, conversation_id):
+    """Mark all messages in a conversation as read"""
+    try:
+        conversation = Conversation.objects.get(id=conversation_id)
+        
+        # Check if user can access this conversation
+        if not conversation.can_user_access(request.user):
+            return Response(
+                {'error': 'You do not have access to this conversation'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # Mark all unread messages as read
+        unread_messages = Message.objects.filter(
+            conversation=conversation,
+            is_read=False
+        ).exclude(sender=request.user)
+        
+        count = unread_messages.count()
+        
+        for message in unread_messages:
+            message.mark_as_read()
+        
+        return Response({
+            'success': True,
+            'marked_as_read': count
+        })
+        
+    except Conversation.DoesNotExist:
+        return Response(
+            {'error': 'Conversation not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_unread_count(request):
+    """Get count of unread messages for the current user"""
+    unread_count = Message.objects.filter(
+        conversation__participants=request.user,
+        is_read=False
+    ).exclude(sender=request.user).count()
+    
+    return Response({
+        'unread_count': unread_count
+    })
+
+
+# ============= Post Views =============
+
+class PostViewSet(viewsets.ModelViewSet):
+    """ViewSet for Post CRUD operations"""
+    queryset = Post.objects.all()
+    serializer_class = PostSerializer
+    permission_classes = [IsAuthenticated]
+    lookup_field = 'slug'
+    
+    def get_queryset(self):
+        queryset = Post.objects.select_related('author').prefetch_related('likes')
+        
+        # Filter by author
+        author = self.request.query_params.get('author')
+        if author:
+            queryset = queryset.filter(author__username=author)
+        
+        # Filter by following (feed)
+        if self.request.query_params.get('feed') == 'true':
+            following_ids = UserFollowing.objects.filter(
+                user=self.request.user
+            ).values_list('following_user_id', flat=True)
+            queryset = queryset.filter(author_id__in=following_ids)
+        
+        return queryset.order_by('-created_at')
+    
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+    
+    @action(detail=True, methods=['post'])
+    def like(self, request, slug=None):
+        """Like a post"""
+        post = self.get_object()
+        
+        # Check if already liked
+        if Like.objects.filter(user=request.user, post=post).exists():
+            return Response(
+                {'error': 'You have already liked this post'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        Like.objects.create(user=request.user, post=post)
+        
+        return Response({
+            'liked': True,
+            'like_count': post.like_count
+        })
+    
+    @action(detail=True, methods=['delete'])
+    def unlike(self, request, slug=None):
+        """Unlike a post"""
+        post = self.get_object()
+        
+        like = Like.objects.filter(user=request.user, post=post).first()
+        
+        if not like:
+            return Response(
+                {'error': 'You have not liked this post'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        like.delete()
+        
+        return Response({
+            'liked': False,
+            'like_count': post.like_count
+        })
+
+
+class CommentViewSet(viewsets.ModelViewSet):
+    """ViewSet for Comment CRUD operations"""
+    queryset = Comment.objects.all()
+    serializer_class = CommentSerializer
+    permission_classes = [IsAuthenticated]
+    
+    def get_queryset(self):
+        queryset = Comment.objects.select_related('author', 'post')
+        
+        # Filter by post
+        post_slug = self.request.query_params.get('post')
+        if post_slug:
+            queryset = queryset.filter(post__slug=post_slug)
+        
+        return queryset.order_by('-created_at')
+    
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
