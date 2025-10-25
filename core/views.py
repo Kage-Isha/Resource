@@ -484,9 +484,24 @@ def following_list_view(request, username):
 @login_required
 def chat_view(request):
     """Chat page showing all conversations and mutual followers"""
-    conversations = Conversation.objects.filter(
+    from .material_models import MaterialRequest
+    
+    # Get all conversations for the user
+    all_conversations = Conversation.objects.filter(
         participants=request.user
     ).prefetch_related('participants', 'last_message').order_by('-updated_at')
+    
+    # Filter out temporary material request conversations
+    # Only show conversations that are NOT associated with material requests
+    material_request_conversation_ids = set(MaterialRequest.objects.filter(
+        conversation__isnull=False
+    ).values_list('conversation_id', flat=True))
+    
+    # Exclude material request conversations
+    conversations = []
+    for conv in all_conversations:
+        if conv.id not in material_request_conversation_ids:
+            conversations.append(conv)
     
     # Add other_participant to each conversation
     for conv in conversations:
@@ -502,13 +517,14 @@ def chat_view(request):
         following__following_user=request.user
     ).exclude(id=request.user.id).distinct()
     
-    # Check if conversation exists with each mutual follower
+    # Check if REGULAR (non-material-request) conversation exists with each mutual follower
     conversation_user_ids = set()
     for conv in conversations:
         if conv.other_participant:
             conversation_user_ids.add(conv.other_participant.id)
     
-    # Filter out users who already have conversations
+    # Filter out users who already have REGULAR conversations
+    # (Material request conversations don't count)
     available_mutual_followers = [user for user in mutual_followers if user.id not in conversation_user_ids]
     
     return render(request, 'core/chat.html', {
@@ -520,6 +536,8 @@ def chat_view(request):
 @login_required
 def chat_conversation_view(request, conversation_id):
     """Chat page for a specific conversation"""
+    from .material_models import MaterialRequest
+    
     # Handle new conversation creation
     if conversation_id == 0:
         username = request.GET.get('username')
@@ -535,13 +553,24 @@ def chat_conversation_view(request, conversation_id):
     
     conversation = get_object_or_404(Conversation, id=conversation_id)
     
+    # Check if this is a temporary material request conversation
+    is_material_request_chat = MaterialRequest.objects.filter(conversation=conversation).exists()
+    if is_material_request_chat:
+        messages.error(request, 'This is a temporary material request chat. Please access it from your requests page.')
+        return redirect('core:chat')
+    
     if not conversation.can_user_access(request.user):
         messages.error(request, 'You do not have access to this conversation')
         return redirect('core:chat')
     
+    # Get all conversations excluding material request chats
+    material_request_conversation_ids = MaterialRequest.objects.filter(
+        conversation__isnull=False
+    ).values_list('conversation_id', flat=True)
+    
     conversations = Conversation.objects.filter(
         participants=request.user
-    ).prefetch_related('participants', 'last_message').order_by('-updated_at')
+    ).exclude(id__in=material_request_conversation_ids).prefetch_related('participants', 'last_message').order_by('-updated_at')
     
     # Add other_participant to each conversation
     for conv in conversations:
@@ -797,9 +826,16 @@ def get_mutual_followers(request):
 @permission_classes([IsAuthenticated])
 def get_conversations(request):
     """Get all conversations for the current user"""
+    from .material_models import MaterialRequest
+    
+    # Get all conversations excluding temporary material request chats
+    material_request_conversation_ids = MaterialRequest.objects.filter(
+        conversation__isnull=False
+    ).values_list('conversation_id', flat=True)
+    
     conversations = Conversation.objects.filter(
         participants=request.user
-    ).prefetch_related('participants', 'last_message')
+    ).exclude(id__in=material_request_conversation_ids).prefetch_related('participants', 'last_message')
     
     serializer = ConversationSerializer(
         conversations, 
@@ -877,12 +913,15 @@ def get_conversation_messages(request, conversation_id):
             conversation=conversation
         ).select_related('sender').order_by('created_at')
         
-        # Return simple JSON format for easy parsing
+        # Return enhanced JSON format with sender name and is_own flag
         messages_data = [{
             'id': msg.id,
             'content': msg.content,
             'sender_id': msg.sender.id,
-            'created_at': msg.created_at.isoformat(),
+            'sender_name': msg.sender.username,
+            'is_own': msg.sender.id == request.user.id,
+            'created_at': msg.created_at.strftime('%b %d, %I:%M %p'),
+            'is_read': msg.is_read,
         } for msg in messages_list]
         
         return Response({
@@ -928,6 +967,7 @@ def send_message(request, conversation_id):
         serializer = MessageSerializer(message, context={'request': request})
         
         return Response({
+            'success': True,
             'message': serializer.data
         }, status=status.HTTP_201_CREATED)
         

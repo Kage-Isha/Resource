@@ -321,6 +321,8 @@ class MaterialRequest(models.Model):
         blank=True,
         related_name='material_requests'
     )
+    chat_active = models.BooleanField(default=False, help_text="Is the temporary chat room active?")
+    chat_closed_at = models.DateTimeField(null=True, blank=True, help_text="When chat was closed")
     
     # Feedback from requester
     requester_feedback = models.TextField(blank=True, help_text="Feedback from requester after receiving")
@@ -344,20 +346,19 @@ class MaterialRequest(models.Model):
         return f"{self.requester.username} requests {self.material.title} - {self.status}"
     
     def approve(self):
-        """Approve the request and create conversation"""
+        """Approve the request and create temporary chat conversation"""
         from .models import Conversation
         
         try:
             self.status = 'approved'
             self.responded_at = timezone.now()
+            self.chat_active = True  # Activate temporary chat
             
-            # Create conversation between donor and requester
-            conversation, created = Conversation.get_or_create_conversation(
-                self.material.donor,
-                self.requester
-            )
-            
-            if conversation:
+            # Only create a new conversation if one doesn't exist
+            # This preserves existing messages
+            if not self.conversation:
+                conversation = Conversation.objects.create()
+                conversation.participants.add(self.material.donor, self.requester)
                 self.conversation = conversation
             
             self.save()
@@ -378,15 +379,23 @@ class MaterialRequest(models.Model):
             return True
         except Exception as e:
             print(f"Error approving request: {e}")
+            import traceback
+            traceback.print_exc()
             return False
     
     def reject(self):
-        """Reject the request"""
+        """Reject the request and close chat"""
         try:
             was_approved = self.status == 'approved'
             
             self.status = 'rejected'
             self.responded_at = timezone.now()
+            
+            # Close chat if it was active
+            if self.chat_active:
+                self.chat_active = False
+                self.chat_closed_at = timezone.now()
+            
             self.save()
             
             # If this was the approved request, reactivate material and restore pending requests
@@ -425,13 +434,19 @@ class MaterialRequest(models.Model):
             return False
     
     def mark_received(self, feedback='', rating=None):
-        """Mark as received by requester (successful handover)"""
+        """Mark as received by requester (successful handover) and close chat"""
         try:
             self.status = 'received'
             self.received_at = timezone.now()
             self.requester_feedback = feedback
             self.requester_rating = rating
             self.feedback_submitted_at = timezone.now() if feedback else None
+            
+            # Close chat
+            if self.chat_active:
+                self.chat_active = False
+                self.chat_closed_at = timezone.now()
+            
             self.save()
             
             # Increment donor's successful donation count

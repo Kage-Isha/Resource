@@ -72,7 +72,19 @@ def browse_materials_view(request):
 def material_detail_view(request, material_id):
     """Material detail page"""
     material = get_object_or_404(StudyMaterial, id=material_id)
-    return render(request, 'materials/detail.html', {'material': material})
+    
+    # Check if user has an existing request for this material
+    user_request = None
+    if request.user.is_authenticated:
+        user_request = MaterialRequest.objects.filter(
+            material=material,
+            requester=request.user
+        ).first()
+    
+    return render(request, 'materials/detail.html', {
+        'material': material,
+        'user_request': user_request
+    })
 
 
 @login_required
@@ -130,15 +142,22 @@ def create_donation_view(request):
 
 @login_required
 def my_donations_view(request):
-    """User's donations"""
+    """User's donations with request counts"""
     materials = StudyMaterial.objects.filter(donor=request.user).order_by('-created_at')
+    
+    # Add request count for each material
+    for material in materials:
+        material.request_count = MaterialRequest.objects.filter(
+            material=material
+        ).exclude(status__in=['rejected', 'cancelled']).count()
+    
     return render(request, 'materials/my_donations.html', {'materials': materials})
 
 
 @login_required
 def my_requests_view(request):
     """User's material requests"""
-    requests = MaterialRequest.objects.filter(requester=request.user).select_related('material', 'material__donor').order_by('-requested_at')
+    requests = MaterialRequest.objects.filter(requester=request.user).select_related('material', 'material__donor', 'conversation').order_by('-requested_at')
     return render(request, 'materials/my_requests.html', {'requests': requests})
 
 
@@ -150,6 +169,26 @@ def request_material_view(request, material_id):
     if request.method == 'POST':
         message = request.POST.get('message', '')
         
+        # Check if user already has a request for this material
+        existing_request = MaterialRequest.objects.filter(
+            material=material,
+            requester=request.user
+        ).first()
+        
+        if existing_request:
+            if existing_request.status == 'rejected':
+                messages.error(request, 'Your previous request for this material was rejected. You cannot request it again.')
+            elif existing_request.status == 'pending':
+                messages.info(request, 'You already have a pending request for this material.')
+            elif existing_request.status == 'approved':
+                messages.info(request, 'Your request has already been approved. Check your requests page.')
+            elif existing_request.status == 'on_hold':
+                messages.info(request, 'Your request is on hold while another request is being processed.')
+            else:
+                messages.info(request, f'You already have a {existing_request.status} request for this material.')
+            return redirect('materials:detail', material_id=material_id)
+        
+        # Create new request
         MaterialRequest.objects.create(
             material=material,
             requester=request.user,
@@ -187,3 +226,76 @@ def delete_material_view(request, material_id):
         return redirect('materials:my_donations')
     
     return redirect('materials:detail', material_id=material_id)
+
+
+@login_required
+def donation_requests_view(request, material_id):
+    """View all requests for a specific donation (donor only)"""
+    from core.material_models import SEMESTER_CHOICES
+    
+    material = get_object_or_404(StudyMaterial, id=material_id, donor=request.user)
+    
+    # Get all requests for this material
+    requests = MaterialRequest.objects.filter(
+        material=material
+    ).select_related('requester', 'conversation').order_by('requested_at')
+    
+    # Count requests by status
+    pending_count = requests.filter(status='pending').count()
+    approved_count = requests.filter(status='approved').count()
+    on_hold_count = requests.filter(status='on_hold').count()
+    completed_count = requests.filter(status='completed').count()
+    rejected_count = requests.filter(status='rejected').count()
+    
+    context = {
+        'material': material,
+        'requests': requests,
+        'pending_count': pending_count,
+        'approved_count': approved_count,
+        'on_hold_count': on_hold_count,
+        'completed_count': completed_count,
+        'rejected_count': rejected_count,
+    }
+    
+    return render(request, 'materials/donation_requests.html', context)
+
+
+@login_required
+def donation_edit_view(request, material_id):
+    """Edit donation details (donor only)"""
+    from core.material_models import SEMESTER_CHOICES
+    
+    material = get_object_or_404(StudyMaterial, id=material_id, donor=request.user)
+    
+    if request.method == 'POST':
+        # Update material details
+        material.title = request.POST.get('title', '').strip()
+        material.description = request.POST.get('description', '')
+        material.semester = request.POST.get('semester')
+        material.course_code = request.POST.get('course_code', '')
+        material.course_name = request.POST.get('course_name', '')
+        material.is_available = 'is_available' in request.POST
+        
+        # Handle file uploads
+        if 'book_image' in request.FILES:
+            material.book_image = request.FILES['book_image']
+        if 'pdf_file' in request.FILES:
+            material.pdf_file = request.FILES['pdf_file']
+        
+        # For books, use course name as title if title is empty
+        if material.material_type == 'book' and not material.title:
+            material.title = material.course_name if material.course_name else 'Book Material'
+        
+        try:
+            material.save()
+            messages.success(request, 'Donation updated successfully!')
+            return redirect('materials:my_donations')
+        except Exception as e:
+            messages.error(request, f'Error updating donation: {str(e)}')
+    
+    context = {
+        'material': material,
+        'semester_choices': SEMESTER_CHOICES,
+    }
+    
+    return render(request, 'materials/donation_edit.html', context)

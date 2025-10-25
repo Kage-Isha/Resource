@@ -188,12 +188,9 @@
             const data = JSON.parse(event.data);
             
             if (data.type === 'chat_message') {
-                // Only add message if it's from another user (avoid duplicates)
-                const isOwnMessage = data.message.sender_id === currentUserId || data.message.sender?.id === currentUserId;
-                if (!isOwnMessage) {
-                    addMessageToUI(data.message);
-                    scrollToBottom();
-                }
+                // Add message to UI (both own and others for instant display)
+                addMessageToUI(data.message);
+                scrollToBottom();
             } else if (data.type === 'typing_indicator') {
                 const typingIndicator = document.getElementById('typing-indicator');
                 if (data.is_typing) {
@@ -218,6 +215,14 @@
     function addMessageToUI(message) {
         const messagesList = document.getElementById('messages-list');
         const isOwnMessage = message.sender_id === currentUserId || message.sender?.id === currentUserId;
+        
+        // Check if message already exists (prevent duplicates)
+        if (message.id) {
+            const existingMessage = messagesList.querySelector(`[data-message-id="${message.id}"]`);
+            if (existingMessage) {
+                return; // Message already displayed
+            }
+        }
         
         // Remove empty state if it exists
         const emptyState = messagesList.querySelector('.flex.items-center.justify-center');
@@ -264,24 +269,25 @@
         const message = input.value.trim();
         
         if (message) {
-            // Immediately show the message in UI
-            const tempMessage = {
-                content: message,
-                sender_id: currentUserId,
-                created_at: new Date().toISOString()
-            };
-            addMessageToUI(tempMessage);
-            scrollToBottom();
+            // Clear input immediately for better UX
             input.value = '';
             
-            // Send to server
+            // Send to server via WebSocket (instant)
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: 'chat_message',
                     message: message
                 }));
             } else {
-                // Fallback to HTTP POST if WebSocket is not available
+                // Fallback: show message immediately then send via HTTP
+                const tempMessage = {
+                    content: message,
+                    sender_id: currentUserId,
+                    created_at: new Date().toISOString()
+                };
+                addMessageToUI(tempMessage);
+                scrollToBottom();
+                
                 fetch('{% url "core:send_message_http" selected_conversation.id %}', {
                     method: 'POST',
                     headers: {
@@ -352,11 +358,8 @@
                                 const newMessages = data.messages.slice(currentCount);
                                 console.log('Adding new messages:', newMessages);
                                 newMessages.forEach(msg => {
-                                    // Only add if it's from the other user
-                                    if (msg.sender_id !== currentUserId) {
-                                        console.log('Adding message from other user:', msg);
-                                        addMessageToUI(msg);
-                                    }
+                                    // Add all new messages (deduplication handled by addMessageToUI)
+                                    addMessageToUI(msg);
                                 });
                                 scrollToBottom();
                                 lastMessageCount = data.messages.length;

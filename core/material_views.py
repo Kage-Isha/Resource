@@ -365,6 +365,14 @@ def approve_request(request, request_id):
             {'error': 'Request not found'},
             status=status.HTTP_404_NOT_FOUND
         )
+    except Exception as e:
+        print(f"Error in approve_request: {e}")
+        import traceback
+        traceback.print_exc()
+        return Response(
+            {'error': 'An unexpected error occurred. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 
 @api_view(['POST'])
@@ -415,6 +423,12 @@ def reject_request(request, request_id):
             {'error': 'Request not found'},
             status=status.HTTP_404_NOT_FOUND
         )
+    except Exception as e:
+        print(f"Error in reject_request: {e}")
+        return Response(
+            {'error': 'An unexpected error occurred. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 
 @api_view(['POST'])
@@ -458,6 +472,12 @@ def complete_request(request, request_id):
         return Response(
             {'error': 'Request not found'},
             status=status.HTTP_404_NOT_FOUND
+        )
+    except Exception as e:
+        print(f"Error in complete_request: {e}")
+        return Response(
+            {'error': 'An unexpected error occurred. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
 

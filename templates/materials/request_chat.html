@@ -1,0 +1,845 @@
+<!-- Temporary Chat Interface for Material Request -->
+<div class="mt-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800 p-4">
+    <div class="flex items-center justify-between mb-3">
+        <h4 class="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <i class="fas fa-comments text-blue-600"></i>
+            Chat with {{ other_user }}
+        </h4>
+        {% if is_donor %}
+        <span class="text-xs text-gray-600 dark:text-gray-400">Temporary chat - closes after confirmation or rejection</span>
+        {% endif %}
+    </div>
+
+    <!-- Chat Messages Container - Expandable with 4 message preview -->
+    <div id="chat-messages-container-{{ request_id }}" class="bg-white dark:bg-gray-800 rounded-lg mb-3 border border-gray-200 dark:border-gray-700 transition-all duration-300 relative">
+        <!-- Messages Display Area -->
+        <div id="chat-messages-{{ request_id }}" class="p-4 space-y-3 overflow-y-auto transition-all duration-300 chat-expandable" style="max-height: 320px;" onscroll="handleChatScroll({{ request_id }})">
+            <!-- Messages will be loaded here -->
+            <div class="text-center text-gray-500 dark:text-gray-400 text-sm py-8">
+                <i class="fas fa-comments text-3xl mb-2"></i>
+                <p>Start chatting to coordinate the handover</p>
+            </div>
+        </div>
+        
+        <!-- Scroll to Bottom Button -->
+        <button id="scroll-btn-{{ request_id }}" 
+                onclick="scrollToBottom({{ request_id }})"
+                class="hidden absolute bottom-4 right-4 w-10 h-10 bg-primary-600 hover:bg-primary-700 text-white rounded-full shadow-lg flex items-center justify-center transition-all duration-300 z-10">
+            <i class="fas fa-chevron-down"></i>
+        </button>
+        
+        <!-- Message Counter & Expand/Collapse Button -->
+        <div id="message-controls-{{ request_id }}" class="hidden border-t border-gray-200 dark:border-gray-700 px-4 py-2 flex items-center justify-between bg-gray-50 dark:bg-gray-750">
+            <span class="text-xs text-gray-600 dark:text-gray-400">
+                <i class="fas fa-comment-dots"></i>
+                <span id="message-count-{{ request_id }}">0</span> messages
+            </span>
+            <button onclick="toggleChatExpansion({{ request_id }})" 
+                    class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400 font-medium flex items-center gap-1">
+                <span id="expand-text-{{ request_id }}">Show All</span>
+                <i id="expand-icon-{{ request_id }}" class="fas fa-chevron-down"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Message Input -->
+    <div class="bg-gray-50 dark:bg-gray-750 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
+        <div class="flex gap-2 items-end">
+            <!-- Emoji/Attachment Buttons -->
+            <div class="flex flex-col gap-1">
+                <button type="button" 
+                        onclick="toggleEmojiPicker({{ request_id }})"
+                        class="p-2 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-colors text-gray-600 dark:text-gray-400"
+                        title="Add emoji">
+                    <i class="fas fa-smile"></i>
+                </button>
+            </div>
+            
+            <!-- Message Input Area -->
+            <div class="flex-1">
+                <textarea 
+                    id="message-input-{{ request_id }}" 
+                    placeholder="Type your message..."
+                    rows="1"
+                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:text-white resize-none"
+                    onkeypress="handleMessageKeyPress(event, {{ request_id }}, {{ conversation_id }})"
+                    oninput="autoResizeTextarea(this)"></textarea>
+                
+                <!-- Character Counter -->
+                <div class="flex items-center justify-between mt-1 px-1">
+                    <span id="char-count-{{ request_id }}" class="text-xs text-gray-500 dark:text-gray-400">0/500</span>
+                    <span id="typing-indicator-{{ request_id }}" class="text-xs text-gray-500 dark:text-gray-400 hidden">
+                        <i class="fas fa-circle-notch fa-spin"></i> Sending...
+                    </span>
+                </div>
+            </div>
+            
+            <!-- Send Button -->
+            <button onclick="sendRequestMessage({{ request_id }}, {{ conversation_id }})" 
+                    id="send-btn-{{ request_id }}"
+                    class="bg-primary-600 hover:bg-primary-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-medium px-6 py-2 rounded-lg transition duration-300 flex items-center gap-2 h-fit">
+                <i class="fas fa-paper-plane"></i>
+                <span class="hidden sm:inline">Send</span>
+            </button>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="flex gap-2 mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+            <button type="button" 
+                    onclick="insertQuickMessage({{ request_id }}, 'When can we meet?')"
+                    class="text-xs px-3 py-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-full hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
+                📅 When can we meet?
+            </button>
+            <button type="button" 
+                    onclick="insertQuickMessage({{ request_id }}, 'Where should we meet?')"
+                    class="text-xs px-3 py-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-full hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
+                📍 Where should we meet?
+            </button>
+            <button type="button" 
+                    onclick="insertQuickMessage({{ request_id }}, 'Thank you!')"
+                    class="text-xs px-3 py-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-full hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
+                🙏 Thank you!
+            </button>
+        </div>
+    </div>
+
+    <!-- Action Buttons for Donor -->
+    {% if is_donor %}
+    <div class="flex gap-2 mt-4 pt-4 border-t border-blue-200 dark:border-blue-800">
+        <button onclick="completeRequest({{ request_id }})" 
+                class="flex-1 bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+            <i class="fas fa-check-double"></i> Mark Complete
+        </button>
+        <button onclick="rejectRequest({{ request_id }})" 
+                class="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+            <i class="fas fa-times"></i> Reject
+        </button>
+    </div>
+    {% endif %}
+
+    <!-- Action Button for Requester -->
+    {% if is_requester and request_status == 'completed' %}
+    <div class="mt-4 pt-4 border-t border-blue-200 dark:border-blue-800">
+        <button onclick="showGotItModal({{ request_id }})" 
+                class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+            <i class="fas fa-check-circle"></i> Got It! Confirm Receipt
+        </button>
+        <p class="text-xs text-center text-gray-600 dark:text-gray-400 mt-2">
+            Click this after you've received the material
+        </p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Got It Confirmation Modal -->
+<div id="gotit-modal-{{ request_id }}" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-6 max-w-md w-full mx-4">
+        <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Confirm Receipt</h3>
+        <p class="text-gray-600 dark:text-gray-400 mb-4">
+            Please confirm that you have received the material and optionally leave feedback for the donor.
+        </p>
+        
+        <!-- Rating -->
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Rate your experience (optional)
+            </label>
+            <div class="flex gap-2" id="rating-stars-{{ request_id }}">
+                <i class="fas fa-star text-3xl text-gray-300 cursor-pointer hover:text-yellow-500" onclick="setRating({{ request_id }}, 1)"></i>
+                <i class="fas fa-star text-3xl text-gray-300 cursor-pointer hover:text-yellow-500" onclick="setRating({{ request_id }}, 2)"></i>
+                <i class="fas fa-star text-3xl text-gray-300 cursor-pointer hover:text-yellow-500" onclick="setRating({{ request_id }}, 3)"></i>
+                <i class="fas fa-star text-3xl text-gray-300 cursor-pointer hover:text-yellow-500" onclick="setRating({{ request_id }}, 4)"></i>
+                <i class="fas fa-star text-3xl text-gray-300 cursor-pointer hover:text-yellow-500" onclick="setRating({{ request_id }}, 5)"></i>
+            </div>
+            <input type="hidden" id="rating-value-{{ request_id }}" value="">
+        </div>
+
+        <!-- Feedback -->
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Feedback (optional)
+            </label>
+            <textarea id="feedback-input-{{ request_id }}" rows="3" 
+                      placeholder="Share your experience with this donation..."
+                      class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:text-white"></textarea>
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex gap-2">
+            <button onclick="confirmGotIt({{ request_id }})" 
+                    class="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300">
+                Confirm Receipt
+            </button>
+            <button onclick="closeGotItModal({{ request_id }})" 
+                    class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+const csrftoken = getCookie('csrftoken') || document.querySelector('[name=csrftoken]')?.value || '{{ csrf_token }}';
+
+let selectedRating = {};
+let chatPollingIntervals = {};
+let chatExpanded = {};
+let messageCache = {};
+
+function setRating(requestId, rating) {
+    selectedRating[requestId] = rating;
+    document.getElementById(`rating-value-${requestId}`).value = rating;
+    
+    // Update star display
+    const stars = document.querySelectorAll(`#rating-stars-${requestId} i`);
+    stars.forEach((star, index) => {
+        if (index < rating) {
+            star.classList.remove('text-gray-300');
+            star.classList.add('text-yellow-500');
+        } else {
+            star.classList.remove('text-yellow-500');
+            star.classList.add('text-gray-300');
+        }
+    });
+}
+
+function toggleChatExpansion(requestId) {
+    const container = document.getElementById(`chat-messages-${requestId}`);
+    const expandText = document.getElementById(`expand-text-${requestId}`);
+    const expandIcon = document.getElementById(`expand-icon-${requestId}`);
+    
+    chatExpanded[requestId] = !chatExpanded[requestId];
+    
+    if (chatExpanded[requestId]) {
+        // Expand to show all messages
+        container.style.maxHeight = '600px';
+        expandText.textContent = 'Show Less';
+        expandIcon.classList.remove('fa-chevron-down');
+        expandIcon.classList.add('fa-chevron-up');
+    } else {
+        // Collapse to show only 4 messages
+        container.style.maxHeight = '320px';
+        expandText.textContent = 'Show All';
+        expandIcon.classList.remove('fa-chevron-up');
+        expandIcon.classList.add('fa-chevron-down');
+    }
+}
+
+function showGotItModal(requestId) {
+    document.getElementById(`gotit-modal-${requestId}`).classList.remove('hidden');
+}
+
+function closeGotItModal(requestId) {
+    document.getElementById(`gotit-modal-${requestId}`).classList.add('hidden');
+}
+
+function confirmGotIt(requestId) {
+    const rating = selectedRating[requestId] || null;
+    const feedback = document.getElementById(`feedback-input-${requestId}`).value;
+    
+    fetch(`/api/requests/${requestId}/mark-received/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            rating: rating,
+            feedback: feedback
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Close the modal
+            closeGotItModal(requestId);
+            
+            // Show success message
+            alert('Thank you! Material marked as received. The chat is now closed.');
+            
+            // Update UI without reload
+            updateUIAfterReceived(requestId);
+        } else {
+            alert('Error: ' + (data.error || 'Failed to confirm receipt'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+
+function updateUIAfterReceived(requestId) {
+    // Find the chat container
+    const chatContainer = document.getElementById(`chat-messages-container-${requestId}`)?.closest('.mt-4');
+    
+    if (chatContainer) {
+        // Replace entire chat section with success message
+        chatContainer.innerHTML = `
+            <div class="bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800 p-6 text-center">
+                <div class="w-16 h-16 bg-green-100 dark:bg-green-800 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-check-circle text-3xl text-green-600 dark:text-green-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-green-900 dark:text-green-100 mb-2">
+                    Material Received Successfully!
+                </h3>
+                <p class="text-sm text-green-700 dark:text-green-300 mb-4">
+                    Thank you for confirming receipt. The chat is now closed.
+                </p>
+                <p class="text-xs text-green-600 dark:text-green-400">
+                    <i class="fas fa-info-circle"></i> This request has been completed
+                </p>
+            </div>
+        `;
+    }
+    
+    // Stop polling and close WebSocket
+    stopChatPolling(requestId);
+    closeWebSocket(requestId);
+}
+
+function sendRequestMessage(requestId, conversationId) {
+    const input = document.getElementById(`message-input-${requestId}`);
+    const message = input.value.trim();
+    const sendBtn = document.getElementById(`send-btn-${requestId}`);
+    const typingIndicator = document.getElementById(`typing-indicator-${requestId}`);
+    
+    if (!message || message.length > 500) return;
+    
+    // Disable send button and show sending indicator
+    sendBtn.disabled = true;
+    typingIndicator.classList.remove('hidden');
+    
+    // Try WebSocket first
+    const ws = chatWebSockets[requestId];
+    console.log('WebSocket status:', ws ? `Ready state: ${ws.readyState}` : 'Not initialized');
+    
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        console.log('📤 Sending via WebSocket:', message);
+        try {
+            ws.send(JSON.stringify({
+                type: 'chat_message',
+                message: message
+            }));
+            
+            // Clear input immediately
+            input.value = '';
+            input.style.height = 'auto';
+            updateCharCount(requestId, 0);
+            sendBtn.disabled = false;
+            typingIndicator.classList.add('hidden');
+        } catch (error) {
+            console.error('❌ WebSocket send error:', error);
+            // Fallback to HTTP if WebSocket send fails
+            sendViaHTTP();
+        }
+    } else {
+        console.log('⚠️ WebSocket not ready, using HTTP POST fallback');
+        sendViaHTTP();
+    }
+    
+    function sendViaHTTP() {
+        fetch(`/api/conversations/${conversationId}/send/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrftoken,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ content: message })
+        })
+        .then(response => {
+            console.log('HTTP Response status:', response.status);
+            return response.json();
+        })
+        .then(data => {
+            console.log('HTTP Response data:', data);
+            if (data.success || data.message) {
+                input.value = '';
+                input.style.height = 'auto';
+                updateCharCount(requestId, 0);
+                // Add the sent message to UI (will be deduplicated if it already exists)
+                loadChatMessages(requestId, conversationId, false);
+            } else {
+                alert('Failed to send message: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(error => {
+            console.error('❌ HTTP Error:', error);
+            alert('Failed to send message. Please try again.');
+        })
+        .finally(() => {
+            sendBtn.disabled = false;
+            typingIndicator.classList.add('hidden');
+        });
+    }
+}
+
+function handleMessageKeyPress(event, requestId, conversationId) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendRequestMessage(requestId, conversationId);
+    }
+}
+
+function autoResizeTextarea(textarea) {
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+    
+    // Update character count
+    const requestId = textarea.id.match(/\d+/)[0];
+    updateCharCount(requestId, textarea.value.length);
+}
+
+function updateCharCount(requestId, count) {
+    const charCount = document.getElementById(`char-count-${requestId}`);
+    const sendBtn = document.getElementById(`send-btn-${requestId}`);
+    
+    charCount.textContent = `${count}/500`;
+    
+    if (count > 500) {
+        charCount.classList.add('text-red-600');
+        sendBtn.disabled = true;
+    } else {
+        charCount.classList.remove('text-red-600');
+        sendBtn.disabled = false;
+    }
+}
+
+function insertQuickMessage(requestId, message) {
+    const input = document.getElementById(`message-input-${requestId}`);
+    input.value = message;
+    autoResizeTextarea(input);
+    input.focus();
+}
+
+function toggleEmojiPicker(requestId) {
+    // Simple emoji insertion - can be enhanced with a full emoji picker library
+    const emojis = ['😊', '👍', '❤️', '🙏', '✅', '📚', '📖', '🎓', '⭐', '🔥'];
+    const emoji = emojis[Math.floor(Math.random() * emojis.length)];
+    const input = document.getElementById(`message-input-${requestId}`);
+    input.value += emoji;
+    autoResizeTextarea(input);
+    input.focus();
+}
+
+function loadChatMessages(requestId, conversationId, isInitialLoad = false) {
+    fetch(`/api/conversations/${conversationId}/messages/`)
+    .then(response => response.json())
+    .then(data => {
+        const container = document.getElementById(`chat-messages-${requestId}`);
+        const messageControls = document.getElementById(`message-controls-${requestId}`);
+        const messageCount = document.getElementById(`message-count-${requestId}`);
+        
+        if (!container) return;
+        
+        if (data.messages && data.messages.length > 0) {
+            // Get existing message IDs to avoid duplicates
+            const existingMessageIds = new Set();
+            const existingMessages = container.querySelectorAll('[data-message-id]');
+            existingMessages.forEach(msg => {
+                existingMessageIds.add(parseInt(msg.dataset.messageId));
+            });
+            
+            // Only add new messages that don't exist yet
+            let hasNewMessages = false;
+            data.messages.forEach(msg => {
+                if (!existingMessageIds.has(msg.id)) {
+                    hasNewMessages = true;
+                    addMessageToUI(requestId, msg);
+                }
+            });
+            
+            // Update message count
+            if (messageCount) {
+                messageCount.textContent = data.messages.length;
+            }
+            
+            // Show message controls if more than 4 messages
+            if (messageControls) {
+                if (data.messages.length > 4) {
+                    messageControls.classList.remove('hidden');
+                } else {
+                    messageControls.classList.add('hidden');
+                }
+            }
+            
+            // Only scroll if there are new messages or it's initial load
+            if (hasNewMessages || isInitialLoad) {
+                setTimeout(() => {
+                    scrollToBottom(requestId);
+                }, 100);
+            }
+            
+            // Store messages in cache
+            messageCache[requestId] = data.messages;
+        }
+    })
+    .catch(error => {
+        console.error('Error loading messages:', error);
+    });
+}
+
+// Helper function to escape HTML
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Handle scroll events to show/hide scroll-to-bottom button
+function handleChatScroll(requestId) {
+    const container = document.getElementById(`chat-messages-${requestId}`);
+    const scrollBtn = document.getElementById(`scroll-btn-${requestId}`);
+    
+    if (!container || !scrollBtn) return;
+    
+    // Show button if not at bottom
+    const isAtBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 50;
+    
+    if (isAtBottom) {
+        scrollBtn.classList.add('hidden');
+    } else {
+        scrollBtn.classList.remove('hidden');
+    }
+}
+
+// Scroll to bottom of chat
+function scrollToBottom(requestId) {
+    const container = document.getElementById(`chat-messages-${requestId}`);
+    if (container) {
+        container.scrollTo({
+            top: container.scrollHeight,
+            behavior: 'smooth'
+        });
+    }
+}
+
+// WebSocket connections for real-time chat
+let chatWebSockets = {};
+let reconnectAttempts = {};
+const MAX_RECONNECT_ATTEMPTS = 5;
+
+// Initialize WebSocket for real-time chat
+function initializeWebSocket(requestId, conversationId) {
+    if (chatWebSockets[requestId]) return; // Already connected
+    
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws/chat/${conversationId}/`;
+    
+    try {
+        const ws = new WebSocket(wsUrl);
+        chatWebSockets[requestId] = ws;
+        reconnectAttempts[requestId] = 0;
+        
+        ws.onopen = function() {
+            console.log(`✅ WebSocket connected for request ${requestId}`);
+            reconnectAttempts[requestId] = 0;
+            // Load initial messages
+            loadChatMessages(requestId, conversationId, true);
+        };
+        
+        ws.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            console.log('📨 WebSocket message received:', data);
+            
+            if (data.type === 'chat_message') {
+                // Add new message to UI
+                addMessageToUI(requestId, data.message);
+                scrollToBottom(requestId);
+            } else if (data.type === 'typing_indicator') {
+                handleTypingIndicator(requestId, data);
+            } else if (data.type === 'connection_established') {
+                console.log('✅ WebSocket connection established');
+            } else if (data.type === 'error') {
+                console.error('❌ WebSocket error:', data.message);
+                alert('Error: ' + data.message);
+            }
+        };
+        
+        ws.onerror = function(error) {
+            console.error(`❌ WebSocket error for request ${requestId}:`, error);
+            console.log('Falling back to HTTP POST...');
+        };
+        
+        ws.onclose = function(event) {
+            console.log(`🔌 WebSocket closed for request ${requestId}. Code: ${event.code}, Reason: ${event.reason}`);
+            delete chatWebSockets[requestId];
+            
+            // Attempt to reconnect
+            if (reconnectAttempts[requestId] < MAX_RECONNECT_ATTEMPTS) {
+                reconnectAttempts[requestId]++;
+                console.log(`🔄 Reconnecting... Attempt ${reconnectAttempts[requestId]}`);
+                setTimeout(() => {
+                    initializeWebSocket(requestId, conversationId);
+                }, 2000 * reconnectAttempts[requestId]); // Exponential backoff
+            } else {
+                console.log('⚠️ Max reconnection attempts reached. Falling back to polling.');
+                startChatPolling(requestId, conversationId);
+            }
+        };
+    } catch (error) {
+        console.error('❌ Failed to create WebSocket:', error);
+        // Immediately fallback to polling if WebSocket creation fails
+        console.log('⚠️ Starting polling immediately due to WebSocket failure');
+        startChatPolling(requestId, conversationId);
+    }
+    
+    // Also start polling as backup after 3 seconds if WebSocket doesn't connect
+    setTimeout(() => {
+        if (!chatWebSockets[requestId] || chatWebSockets[requestId].readyState !== WebSocket.OPEN) {
+            console.log('⚠️ WebSocket not connected after 3s, starting polling as backup');
+            if (!chatPollingIntervals[requestId]) {
+                startChatPolling(requestId, conversationId);
+            }
+        }
+    }, 3000);
+}
+
+// Close WebSocket connection
+function closeWebSocket(requestId) {
+    if (chatWebSockets[requestId]) {
+        chatWebSockets[requestId].close();
+        delete chatWebSockets[requestId];
+    }
+}
+
+// Add message to UI
+function addMessageToUI(requestId, message) {
+    const container = document.getElementById(`chat-messages-${requestId}`);
+    if (!container) return;
+    
+    // Check if message already exists
+    const existingMessages = container.querySelectorAll('[data-message-id]');
+    for (let msg of existingMessages) {
+        if (msg.dataset.messageId == message.id) {
+            return; // Message already displayed
+        }
+    }
+    
+    // Remove empty state if exists
+    const emptyState = container.querySelector('.text-center.text-gray-500');
+    if (emptyState) {
+        emptyState.remove();
+    }
+    
+    // Determine if message is from current user
+    const currentUserId = {{ user.id }};
+    const isOwn = message.sender_id === currentUserId || message.is_own === true;
+    
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `flex ${isOwn ? 'justify-end' : 'justify-start'} animate-fade-in`;
+    messageDiv.dataset.messageId = message.id;
+    
+    messageDiv.innerHTML = `
+        <div class="max-w-xs lg:max-w-md">
+            ${!isOwn ? `
+            <div class="flex items-center gap-2 mb-1">
+                <span class="text-xs font-medium text-gray-600 dark:text-gray-400">${escapeHtml(message.sender_name || 'User')}</span>
+            </div>
+            ` : ''}
+            <div class="${isOwn ? 'bg-primary-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white'} rounded-2xl px-4 py-2 shadow-sm">
+                <p class="text-sm break-words">${escapeHtml(message.content)}</p>
+            </div>
+            <div class="flex items-center gap-2 mt-1 ${isOwn ? 'justify-end' : 'justify-start'}">
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                    ${message.created_at}
+                </p>
+                ${isOwn ? `
+                <span class="text-xs text-gray-500 dark:text-gray-400">
+                    <i class="fas fa-check${message.is_read ? '-double text-primary-400' : ' text-gray-400'}"></i>
+                </span>
+                ` : ''}
+            </div>
+        </div>
+    `;
+    
+    container.appendChild(messageDiv);
+    
+    // Update message count
+    updateMessageCount(requestId);
+}
+
+// Update message count
+function updateMessageCount(requestId) {
+    const container = document.getElementById(`chat-messages-${requestId}`);
+    const messageCount = document.getElementById(`message-count-${requestId}`);
+    const messageControls = document.getElementById(`message-controls-${requestId}`);
+    
+    if (!container) return;
+    
+    const count = container.querySelectorAll('[data-message-id]').length;
+    
+    if (messageCount) {
+        messageCount.textContent = count;
+    }
+    
+    if (messageControls) {
+        if (count > 4) {
+            messageControls.classList.remove('hidden');
+        } else {
+            messageControls.classList.add('hidden');
+        }
+    }
+}
+
+// Handle typing indicator
+function handleTypingIndicator(requestId, data) {
+    // Can be implemented later for typing status
+}
+
+// Start polling for new messages (fallback)
+function startChatPolling(requestId, conversationId) {
+    if (chatPollingIntervals[requestId]) {
+        console.log('⚠️ Polling already active for request', requestId);
+        return; // Already polling
+    }
+    
+    console.log('🔄 Starting message polling for request', requestId);
+    
+    // Initial load
+    loadChatMessages(requestId, conversationId, true);
+    
+    // Poll every 2 seconds for faster updates (only adds new messages, no blinking)
+    chatPollingIntervals[requestId] = setInterval(() => {
+        loadChatMessages(requestId, conversationId, false);
+    }, 2000);
+}
+
+// Stop polling when chat is closed
+function stopChatPolling(requestId) {
+    if (chatPollingIntervals[requestId]) {
+        clearInterval(chatPollingIntervals[requestId]);
+        delete chatPollingIntervals[requestId];
+    }
+}
+
+// Complete request function (for donor)
+function completeRequest(requestId) {
+    if (!confirm('Mark this request as completed? This indicates you have handed over the material. Waiting for requester confirmation.')) return;
+    
+    fetch(`/api/requests/${requestId}/complete/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Request marked as completed! Requester will now see "Got It" button to confirm receipt.');
+            
+            // Update UI without reload
+            updateUIAfterComplete(requestId);
+        } else {
+            alert('Error: ' + (data.error || 'Failed to complete request'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+
+function updateUIAfterComplete(requestId) {
+    // Find the action buttons container
+    const actionButtons = document.querySelector(`button[onclick="completeRequest(${requestId})"]`)?.closest('.flex.gap-2');
+    
+    if (actionButtons) {
+        // Replace action buttons with waiting message
+        actionButtons.innerHTML = `
+            <div class="w-full text-center py-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                <i class="fas fa-hourglass-half text-blue-600 dark:text-blue-400 mr-2"></i>
+                <span class="text-sm text-blue-700 dark:text-blue-300 font-medium">
+                    Waiting for requester to confirm receipt...
+                </span>
+            </div>
+        `;
+    }
+}
+
+// Reject request function (for donor)
+function rejectRequest(requestId) {
+    if (!confirm('Reject this request? The chat will be closed.')) return;
+    
+    fetch(`/api/requests/${requestId}/reject/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Request rejected. Chat closed.');
+            
+            // Update UI without reload
+            updateUIAfterRejected(requestId);
+        } else {
+            alert('Error: ' + (data.error || 'Failed to reject request'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+
+function updateUIAfterRejected(requestId) {
+    // Find the chat container
+    const chatContainer = document.getElementById(`chat-messages-container-${requestId}`)?.closest('.mt-4');
+    
+    if (chatContainer) {
+        // Replace entire chat section with rejection message
+        chatContainer.innerHTML = `
+            <div class="bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-200 dark:border-red-800 p-6 text-center">
+                <div class="w-16 h-16 bg-red-100 dark:bg-red-800 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-times-circle text-3xl text-red-600 dark:text-red-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-red-900 dark:text-red-100 mb-2">
+                    Request Rejected
+                </h3>
+                <p class="text-sm text-red-700 dark:text-red-300 mb-4">
+                    This request has been rejected. The chat is now closed.
+                </p>
+            </div>
+        `;
+    }
+    
+    // Stop polling and close WebSocket
+    stopChatPolling(requestId);
+    closeWebSocket(requestId);
+}
+
+// Auto-initialize WebSocket when chat is loaded
+(function() {
+    const requestId = {{ request_id }};
+    const conversationId = {{ conversation_id }};
+    
+    // Initialize WebSocket for real-time messaging
+    initializeWebSocket(requestId, conversationId);
+    
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', function() {
+        closeWebSocket(requestId);
+        stopChatPolling(requestId);
+    });
+})();
+</script>

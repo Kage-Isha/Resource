@@ -1,0 +1,307 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Donation Requests - {{ material.title }} - BIM Resource Share{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-8">
+    <!-- Header with Material Info -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 mb-6">
+        <div class="flex items-start justify-between">
+            <div class="flex-1">
+                <div class="flex items-center gap-3 mb-2">
+                    <a href="{% url 'materials:my_donations' %}" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+                        <i class="fas fa-arrow-left"></i> Back to My Donations
+                    </a>
+                </div>
+                <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">{{ material.title }}</h1>
+                <div class="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400">
+                    <span><i class="fas fa-calendar mr-1"></i>Semester {{ material.semester }}</span>
+                    <span><i class="fas fa-book-open mr-1"></i>{{ material.course_name }}</span>
+                    <span class="px-3 py-1 rounded-full {% if material.material_type == 'book' %}bg-green-100 text-green-700{% else %}bg-blue-100 text-blue-700{% endif %}">
+                        {% if material.material_type == 'book' %}Physical Book{% else %}PDF{% endif %}
+                    </span>
+                </div>
+            </div>
+            <a href="{% url 'materials:edit' material.id %}" class="bg-primary-600 hover:bg-primary-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
+                <i class="fas fa-edit"></i>
+                <span>Edit Donation</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Request Statistics -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 text-center">
+            <div class="text-2xl font-bold text-yellow-600">{{ pending_count }}</div>
+            <div class="text-sm text-gray-600 dark:text-gray-400">Pending</div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 text-center">
+            <div class="text-2xl font-bold text-green-600">{{ approved_count }}</div>
+            <div class="text-sm text-gray-600 dark:text-gray-400">Approved</div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 text-center">
+            <div class="text-2xl font-bold text-gray-600">{{ on_hold_count }}</div>
+            <div class="text-sm text-gray-600 dark:text-gray-400">On Hold</div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 text-center">
+            <div class="text-2xl font-bold text-blue-600">{{ completed_count }}</div>
+            <div class="text-sm text-gray-600 dark:text-gray-400">Completed</div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 text-center">
+            <div class="text-2xl font-bold text-red-600">{{ rejected_count }}</div>
+            <div class="text-sm text-gray-600 dark:text-gray-400">Rejected</div>
+        </div>
+    </div>
+
+    <!-- Requests List -->
+    {% if requests %}
+        <div class="space-y-4">
+            {% for request in requests %}
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6" id="request-{{ request.id }}">
+                <div class="flex items-start justify-between mb-4">
+                    <div class="flex items-start gap-4 flex-1">
+                        <!-- Requester Avatar -->
+                        <a href="{% url 'core:profile' request.requester.username %}" class="flex-shrink-0">
+                            {% if request.requester.profile_picture %}
+                                <img src="{{ request.requester.profile_picture.url }}" alt="{{ request.requester.username }}" class="w-12 h-12 rounded-full object-cover">
+                            {% else %}
+                                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white font-semibold">
+                                    {{ request.requester.get_initials }}
+                                </div>
+                            {% endif %}
+                        </a>
+
+                        <!-- Request Details -->
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-1">
+                                <a href="{% url 'core:profile' request.requester.username %}" class="text-lg font-bold text-gray-900 dark:text-white hover:text-primary-600">
+                                    {{ request.requester.username }}
+                                </a>
+                                {% if request.requester.current_semester %}
+                                    <span class="text-sm text-gray-500 dark:text-gray-400">(Semester {{ request.requester.current_semester }})</span>
+                                {% endif %}
+                            </div>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                                Requested {{ request.requested_at|timesince }} ago
+                            </p>
+                            {% if request.message %}
+                            <div class="mt-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                                <p class="text-sm text-gray-700 dark:text-gray-300"><strong>Message:</strong> {{ request.message }}</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Status Badge -->
+                    <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium
+                        {% if request.status == 'pending' %}bg-yellow-100 text-yellow-700
+                        {% elif request.status == 'approved' %}bg-green-100 text-green-700
+                        {% elif request.status == 'rejected' %}bg-red-100 text-red-700
+                        {% elif request.status == 'on_hold' %}bg-gray-100 text-gray-700
+                        {% elif request.status == 'completed' %}bg-blue-100 text-blue-700
+                        {% elif request.status == 'received' %}bg-green-100 text-green-700
+                        {% endif %}">
+                        {% if request.status == 'pending' %}
+                            <i class="fas fa-clock"></i> Pending
+                        {% elif request.status == 'approved' %}
+                            <i class="fas fa-check-circle"></i> Approved
+                        {% elif request.status == 'rejected' %}
+                            <i class="fas fa-times-circle"></i> Rejected
+                        {% elif request.status == 'on_hold' %}
+                            <i class="fas fa-pause-circle"></i> On Hold
+                        {% elif request.status == 'completed' %}
+                            <i class="fas fa-check-double"></i> Completed
+                        {% elif request.status == 'received' %}
+                            <i class="fas fa-check-circle"></i> Received
+                        {% endif %}
+                    </span>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="pt-4 border-t border-gray-200 dark:border-gray-700">
+                    {% if request.status == 'pending' %}
+                        <div class="flex gap-2">
+                            <button onclick="approveRequest({{ request.id }})" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                                <i class="fas fa-check"></i> Approve & Start Chat
+                            </button>
+                            <button onclick="rejectRequest({{ request.id }})" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                                <i class="fas fa-times"></i> Reject
+                            </button>
+                        </div>
+                    {% elif request.status == 'approved' %}
+                        {% if request.chat_active and request.conversation %}
+                            <!-- Inline Temporary Chat -->
+                            {% include 'materials/request_chat.html' with request_id=request.id conversation_id=request.conversation.id other_user=request.requester.username is_donor=True request_status=request.status %}
+                        {% elif not request.conversation %}
+                            <div class="text-center text-sm text-red-600 dark:text-red-400 py-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
+                                <i class="fas fa-exclamation-triangle"></i> Chat conversation not created. Please try rejecting and re-approving this request.
+                            </div>
+                        {% elif not request.chat_active %}
+                            <div class="text-center text-sm text-gray-600 dark:text-gray-400 py-4">
+                                <i class="fas fa-info-circle"></i> Chat is not active for this approved request.
+                            </div>
+                        {% endif %}
+                    {% elif request.status == 'completed' %}
+                        <div class="text-center text-sm text-gray-600 dark:text-gray-400 py-2">
+                            <i class="fas fa-info-circle"></i> Waiting for requester to confirm receipt
+                        </div>
+                    {% elif request.status == 'received' %}
+                        <div class="text-center text-sm text-green-600 py-2 mb-3">
+                            <i class="fas fa-check-circle"></i> Successfully completed! Chat closed.
+                        </div>
+                        {% if request.requester_feedback %}
+                        <button onclick="viewFeedback({{ request.id }})" class="w-full bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300">
+                            <i class="fas fa-comment"></i> View Feedback
+                        </button>
+                        {% endif %}
+                    {% elif request.status == 'rejected' %}
+                        <div class="text-center text-sm text-red-600 py-2">
+                            <i class="fas fa-times-circle"></i> Request rejected. Chat closed.
+                        </div>
+                    {% elif request.status == 'on_hold' %}
+                        <div class="text-center text-sm text-gray-600 dark:text-gray-400 py-2">
+                            <i class="fas fa-info-circle"></i> On hold while another request is active
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Feedback Display (hidden by default) -->
+                {% if request.requester_feedback %}
+                <div id="feedback-{{ request.id }}" class="hidden mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <h4 class="font-bold text-gray-900 dark:text-white mb-2">Feedback from {{ request.requester.username }}</h4>
+                    {% if request.requester_rating %}
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="text-sm text-gray-600 dark:text-gray-400">Rating:</span>
+                        <div class="flex gap-1">
+                            {% for i in "12345" %}
+                                <i class="fas fa-star {% if forloop.counter <= request.requester_rating %}text-yellow-500{% else %}text-gray-300{% endif %}"></i>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    <p class="text-sm text-gray-700 dark:text-gray-300">{{ request.requester_feedback }}</p>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-12 text-center">
+            <div class="w-20 h-20 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-inbox text-gray-400 text-3xl"></i>
+            </div>
+            <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">No requests yet</h3>
+            <p class="text-gray-600 dark:text-gray-400">
+                When students request this material, they will appear here
+            </p>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+// Get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+const csrftoken = getCookie('csrftoken') || document.querySelector('[name=csrf-token]')?.content;
+
+console.log('CSRF Token:', csrftoken); // Debug
+
+function approveRequest(requestId) {
+    if (!confirm('Approve this request? A temporary chat will start and other pending requests will be put on hold.')) return;
+    
+    fetch(`/api/requests/${requestId}/approve/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => {
+        console.log('Response status:', response.status);
+        return response.json().then(data => ({status: response.status, data: data}));
+    })
+    .then(({status, data}) => {
+        console.log('Response data:', data);
+        if (data.success) {
+            alert('Request approved! Temporary chat started.');
+            location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'Failed to approve request') + '\nStatus: ' + status);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred: ' + error.message + '\nCheck console for details.');
+    });
+}
+
+function rejectRequest(requestId) {
+    if (!confirm('Reject this request? The chat will be closed.')) return;
+    
+    fetch(`/api/requests/${requestId}/reject/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Request rejected. Chat closed.');
+            location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'Failed to reject request'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+
+function completeRequest(requestId) {
+    if (!confirm('Mark this request as completed? This indicates you have handed over the material. Waiting for requester confirmation.')) return;
+    
+    fetch(`/api/requests/${requestId}/complete/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Request marked as completed! Requester will now see "Got It" button to confirm receipt.');
+            location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'Failed to complete request'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+
+function viewFeedback(requestId) {
+    const feedbackDiv = document.getElementById(`feedback-${requestId}`);
+    feedbackDiv.classList.toggle('hidden');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Page Not Found - BIM Resource Share{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4 py-16">
+    <div class="max-w-md w-full text-center">
+        <div class="mb-8">
+            <i class="fas fa-exclamation-triangle text-yellow-500 text-6xl mb-4"></i>
+            <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-2">404</h1>
+            <h2 class="text-2xl font-semibold text-gray-700 dark:text-gray-300 mb-4">Page Not Found</h2>
+            <p class="text-gray-600 dark:text-gray-400 mb-8">
+                Sorry, the page you're looking for doesn't exist or has been moved.
+            </p>
+        </div>
+        
+        <div class="space-y-3">
+            <a href="{% url 'core:feed' %}" 
+               class="block w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                <i class="fas fa-home mr-2"></i>
+                Go to Home
+            </a>
+            <a href="{% url 'materials:browse' %}" 
+               class="block w-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold py-3 px-6 rounded-lg transition duration-300">
+                <i class="fas fa-book mr-2"></i>
+                Browse Materials
+            </a>
+            <button onclick="window.history.back()" 
+                    class="block w-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 font-semibold py-3 px-6 rounded-lg transition duration-300">
+                <i class="fas fa-arrow-left mr-2"></i>
+                Go Back
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

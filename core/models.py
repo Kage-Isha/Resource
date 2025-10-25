@@ -248,7 +248,7 @@ class Conversation(models.Model):
         return self.participants.exclude(id=user.id).first()
     
     def can_user_access(self, user):
-        """Check if user can access this conversation (must be participant and mutual followers)"""
+        """Check if user can access this conversation (must be participant and mutual followers OR temporary material request chat)"""
         if not self.participants.filter(id=user.id).exists():
             return False
         
@@ -256,25 +256,49 @@ class Conversation(models.Model):
         if not other_user:
             return False
         
+        # Check if this is a temporary chat for a material request
+        # Import here to avoid circular import
+        from .material_models import MaterialRequest
+        
+        # Check if there's an active material request with this conversation
+        has_active_request = MaterialRequest.objects.filter(
+            conversation=self,
+            chat_active=True,
+            status__in=['approved', 'completed']
+        ).exists()
+        
+        if has_active_request:
+            return True
+        
+        # Otherwise, require mutual followers
         return UserFollowing.are_mutual_followers(user, other_user)
     
     @staticmethod
     def get_or_create_conversation(user1, user2):
         """Get or create a conversation between two users if they follow each other"""
+        from .material_models import MaterialRequest
+        
         if not UserFollowing.are_mutual_followers(user1, user2):
             return None, False
         
-        # Check if conversation already exists
-        conversation = Conversation.objects.filter(
+        # Get material request conversation IDs to exclude
+        material_request_conversation_ids = set(MaterialRequest.objects.filter(
+            conversation__isnull=False
+        ).values_list('conversation_id', flat=True))
+        
+        # Check if a REGULAR (non-material-request) conversation already exists
+        existing_conversations = Conversation.objects.filter(
             participants=user1
         ).filter(
             participants=user2
-        ).first()
+        )
         
-        if conversation:
-            return conversation, False
+        # Find first conversation that is NOT a material request chat
+        for conv in existing_conversations:
+            if conv.id not in material_request_conversation_ids:
+                return conv, False
         
-        # Create new conversation
+        # Create new conversation (for regular mutual follower chat)
         conversation = Conversation.objects.create()
         conversation.participants.add(user1, user2)
         return conversation, True
@@ -353,6 +377,10 @@ class Notification(models.Model):
         ('comment', 'New Comment'),
         ('reply', 'Comment Reply'),
         ('message', 'New Message'),
+        ('material_request', 'Material Request'),
+        ('request_approved', 'Request Approved'),
+        ('request_rejected', 'Request Rejected'),
+        ('request_completed', 'Request Completed'),
     ]
     
     recipient = models.ForeignKey(

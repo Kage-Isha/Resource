@@ -102,14 +102,17 @@ class ChatConsumer(AsyncWebsocketConsumer):
         message = await self.save_message(content)
         
         if message:
-            # Prepare message data
+            # Prepare message data with enhanced fields for UI
+            from datetime import datetime
             message_data = {
                 'id': message.id,
                 'content': message.content,
                 'sender_id': message.sender.id,
-                'sender_username': message.sender.username,
-                'created_at': message.created_at.isoformat(),
+                'sender_name': message.sender.username,
+                'sender_username': message.sender.username,  # Keep for backward compatibility
+                'created_at': message.created_at.strftime('%b %d, %I:%M %p'),
                 'is_read': message.is_read,
+                'is_own': False,  # Will be set by client based on sender_id
             }
             
             # Cache message in Redis
