@@ -81,27 +81,15 @@ class UserLocationForm(forms.ModelForm):
     """A form for updating user location information."""
     class Meta:
         model = UserLocation
-        fields = ['address', 'city', 'country', 'postal_code']
+        fields = ['address', 'city', 'country', 'postal_code', 'latitude', 'longitude']
         widgets = {
             'address': forms.TextInput(attrs={'class': 'form-control', 'id': 'autocomplete'}),
             'city': forms.TextInput(attrs={'class': 'form-control', 'id': 'locality'}),
             'country': forms.TextInput(attrs={'class': 'form-control', 'id': 'country'}),
             'postal_code': forms.TextInput(attrs={'class': 'form-control', 'id': 'postal_code'}),
+            'latitude': forms.HiddenInput(attrs={'id': 'id_latitude'}),
+            'longitude': forms.HiddenInput(attrs={'id': 'id_longitude'}),
         }
-    
-    latitude = forms.DecimalField(
-        max_digits=9, 
-        decimal_places=6, 
-        required=False,
-        widget=forms.HiddenInput(attrs={'id': 'latitude'})
-    )
-    
-    longitude = forms.DecimalField(
-        max_digits=9, 
-        decimal_places=6, 
-        required=False,
-        widget=forms.HiddenInput(attrs={'id': 'longitude'})
-    )
 
 class CustomPasswordChangeForm(PasswordChangeForm):
     """A form for changing a user's password with proper styling."""

@@ -27,7 +27,8 @@ urlpatterns = [
     path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     
-    # App URLs
+    # App URLs - accounts.urls must come before core.urls
+    # This ensures /profile/edit/ matches before /profile/<username>/
     path('', include('accounts.urls')),
     path('', include('core.urls')),
     path('', include('materials.urls')),

@@ -39,16 +39,16 @@
             <input type="hidden" name="material_type" :value="materialType">
         </div>
 
-        <!-- Title -->
-        <div>
+        <!-- Title (only for PDFs) -->
+        <div x-show="materialType === 'pdf'">
             <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Title *
+                Title * <span class="text-sm text-gray-500">(e.g., Chapter 5: Trees and Graphs)</span>
             </label>
             <input type="text" 
                    id="title" 
                    name="title" 
-                   required
-                   placeholder="e.g., Data Structures and Algorithms"
+                   :required="materialType === 'pdf'"
+                   placeholder="e.g., Chapter 5: Trees and Graphs"
                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
         </div>
 
@@ -64,46 +64,115 @@
                       class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"></textarea>
         </div>
 
-        <!-- Semester and Course -->
-        <div class="grid md:grid-cols-2 gap-4">
-            <div>
-                <label for="semester" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Semester *
-                </label>
-                <select id="semester" 
-                        name="semester" 
-                        required
-                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
-                    <option value="">Select Semester</option>
-                    {% for sem in "12345678" %}
-                    <option value="{{ sem }}">Semester {{ sem }}</option>
-                    {% endfor %}
-                </select>
-            </div>
+        <!-- Semester and Course Selection -->
+        <div x-data="{ 
+            selectedSemester: '', 
+            selectedCourse: '',
+            courses: {
+                '1': [
+                    {code: 'IT 232', name: 'C Programming'},
+                    {code: 'MTH 204', name: 'Basic Mathematics'},
+                    {code: 'ENG206', name: 'English I'},
+                    {code: 'MGT 231', name: 'Foundation of Business Management'},
+                    {code: 'IT 231', name: 'Foundation of Information Technology'}
+                ],
+                '2': [
+                    {code: 'ENG 203', name: 'Business Communications'},
+                    {code: 'IT 233', name: 'Digital Logic'},
+                    {code: 'IT 235', name: 'Discrete Structure'},
+                    {code: 'IT 234', name: 'Object Oriented Programming with Java'},
+                    {code: 'MGT 241', name: 'Organizational Behavior & Human Resource Management'}
+                ],
+                '3': [
+                    {code: 'STT 201', name: 'Business Statistics'},
+                    {code: 'IT 238', name: 'Data Structure and Algorithms'},
+                    {code: 'ACC 201', name: 'Financial Accounting'},
+                    {code: 'IT 236', name: 'Microprocessor and Computer Architecture'},
+                    {code: 'IT 237', name: 'Web Technology I'}
+                ],
+                '4': [
+                    {code: 'IT 240', name: 'Business Data Communication and Networking'},
+                    {code: 'ACC 202', name: 'Cost and Management Accounting'},
+                    {code: 'IT220', name: 'Database Management System'},
+                    {code: 'ECO 206', name: 'Economics for Business'},
+                    {code: 'IT 241', name: 'Operating System'},
+                    {code: 'IT 239', name: 'Web Technology II'}
+                ],
+                '5': [
+                    {code: 'IT 228', name: 'Artificial Intelligence'},
+                    {code: 'MKT201', name: 'Fundamentals of Marketing'},
+                    {code: 'IT 244', name: 'Information Security'},
+                    {code: 'IT 243', name: 'Programming with Python'},
+                    {code: 'IT 242', name: 'Software Design and Development'}
+                ],
+                '6': [
+                    {code: 'MGT 236', name: 'Business Environment'},
+                    {code: 'IT 245', name: 'Business Information Systems'},
+                    {code: 'RCH 201', name: 'Business Research Methods'},
+                    {code: 'FIN 229', name: 'Fundamentals of Corporate Finance'},
+                    {code: 'IT 246', name: 'IT Ethics and Cybersecurity'},
+                    {code: 'IT 352', name: 'Project'}
+                ],
+                '7': [
+                    {code: 'IT 247', name: 'E-Commerce and Internet Marketing'},
+                    {code: 'Elective', name: 'Elective I'},
+                    {code: 'MGT 205', name: 'Operations Management'},
+                    {code: 'SOC 203', name: 'Sociology for Business Management'},
+                    {code: 'MGT 240', name: 'Strategic Management'}
+                ],
+                '8': [
+                    {code: 'IT 249', name: 'Business Intelligence'},
+                    {code: 'IT 250', name: 'Digital Economy'},
+                    {code: 'IT230', name: 'Economics of Information and Communication'},
+                    {code: 'Elective', name: 'Elective II'},
+                    {code: 'IT 350', name: 'Internship'}
+                ]
+            },
+            getCourses() {
+                return this.selectedSemester ? this.courses[this.selectedSemester] : [];
+            }
+        }">
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <label for="semester" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Semester *
+                    </label>
+                    <select id="semester" 
+                            name="semester" 
+                            x-model="selectedSemester"
+                            @change="selectedCourse = ''"
+                            required
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        <option value="">Select Semester</option>
+                        <option value="1">Semester 1</option>
+                        <option value="2">Semester 2</option>
+                        <option value="3">Semester 3</option>
+                        <option value="4">Semester 4</option>
+                        <option value="5">Semester 5</option>
+                        <option value="6">Semester 6</option>
+                        <option value="7">Semester 7</option>
+                        <option value="8">Semester 8</option>
+                    </select>
+                </div>
 
-            <div>
-                <label for="course" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Course *
-                </label>
-                <input type="text" 
-                       id="course" 
-                       name="course" 
-                       required
-                       placeholder="e.g., Computer Science"
-                       class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+                <div>
+                    <label for="course_select" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Course *
+                    </label>
+                    <select id="course_select" 
+                            x-model="selectedCourse"
+                            required
+                            :disabled="!selectedSemester"
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <option value="">Select Course</option>
+                        <template x-for="course in getCourses()" :key="course.code">
+                            <option :value="course.code + '|' + course.name" x-text="`${course.code} - ${course.name}`"></option>
+                        </template>
+                    </select>
+                    <input type="hidden" name="course_code" :value="selectedCourse.split('|')[0]">
+                    <input type="hidden" name="course_name" :value="selectedCourse.split('|')[1]">
+                </div>
             </div>
-        </div>
-
-        <!-- Subject -->
-        <div>
-            <label for="subject" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Subject
-            </label>
-            <input type="text" 
-                   id="subject" 
-                   name="subject" 
-                   placeholder="e.g., Programming, Mathematics"
-                   class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
         </div>
 
         <!-- File Upload -->

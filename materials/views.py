@@ -17,14 +17,54 @@ def browse_materials_view(request):
     # Apply filters
     material_type = request.GET.get('type')
     semester = request.GET.get('semester')
-    search = request.GET.get('search')
+    course_code = request.GET.get('course_code')
+    chapter_search = request.GET.get('chapter_search', '').strip()
     
     if material_type:
         materials = materials.filter(material_type=material_type)
     if semester:
         materials = materials.filter(semester=semester)
-    if search:
-        materials = materials.filter(title__icontains=search) | materials.filter(course__icontains=search) | materials.filter(subject__icontains=search)
+    if course_code:
+        materials = materials.filter(course_code=course_code)
+    
+    # Chapter search only for PDFs
+    if chapter_search and material_type == 'pdf':
+        materials = materials.filter(title__icontains=chapter_search)
+    
+    # Filter physical books by 5km radius if user has location
+    if request.user.is_authenticated and hasattr(request.user, 'user_location'):
+        try:
+            user_location = request.user.user_location
+            if user_location.latitude and user_location.longitude:
+                print(f"DEBUG: User {request.user.username} location: {user_location.latitude}, {user_location.longitude}")
+                # Filter books within 5km radius
+                filtered_materials = []
+                for material in materials:
+                    # PDFs are always available (digital)
+                    if material.material_type == 'pdf':
+                        filtered_materials.append(material)
+                    # Books must be within 5km
+                    elif material.material_type == 'book':
+                        print(f"DEBUG: Book '{material.title}' location: {material.latitude}, {material.longitude}")
+                        # Only show books that have location data
+                        if material.latitude and material.longitude:
+                            distance = material.get_distance_from(user_location.latitude, user_location.longitude)
+                            print(f"DEBUG: Distance: {distance:.2f} km")
+                            if material.is_within_radius(user_location.latitude, user_location.longitude, 5):
+                                # Add distance for display
+                                material.distance_km = distance
+                                filtered_materials.append(material)
+                                print(f"DEBUG: Book INCLUDED (within 5km)")
+                            else:
+                                print(f"DEBUG: Book EXCLUDED (too far)")
+                        else:
+                            print(f"DEBUG: Book EXCLUDED (no location data)")
+                materials = filtered_materials
+                print(f"DEBUG: Total materials after filtering: {len(filtered_materials)}")
+        except Exception as e:
+            # If user has no location, show all materials
+            print(f"DEBUG: Exception in location filtering: {e}")
+            pass
     
     return render(request, 'materials/browse.html', {'materials': materials})
 
@@ -39,14 +79,32 @@ def material_detail_view(request, material_id):
 def create_donation_view(request):
     """Create a new donation"""
     if request.method == 'POST':
-        title = request.POST.get('title')
-        description = request.POST.get('description')
+        title = request.POST.get('title', '').strip()
+        description = request.POST.get('description', '')
         material_type = request.POST.get('material_type')
         semester = request.POST.get('semester')
-        course = request.POST.get('course')
-        subject = request.POST.get('subject')
+        course_code = request.POST.get('course_code', '')
+        course_name = request.POST.get('course_name', '')
+        # Legacy fields
+        course = request.POST.get('course', '')
+        subject = request.POST.get('subject', '')
         book_image = request.FILES.get('book_image')
         pdf_file = request.FILES.get('pdf_file')
+        
+        # For books, use course name as title if title is empty
+        if material_type == 'book' and not title:
+            title = course_name if course_name else 'Book Material'
+        
+        # Get donor's location for physical books
+        latitude = None
+        longitude = None
+        if material_type == 'book' and hasattr(request.user, 'user_location'):
+            try:
+                user_location = request.user.user_location
+                latitude = user_location.latitude
+                longitude = user_location.longitude
+            except Exception:
+                pass
         
         material = StudyMaterial.objects.create(
             donor=request.user,
@@ -54,10 +112,14 @@ def create_donation_view(request):
             description=description,
             material_type=material_type,
             semester=semester,
+            course_code=course_code,
+            course_name=course_name,
             course=course,
             subject=subject,
             book_image=book_image,
-            pdf_file=pdf_file
+            pdf_file=pdf_file,
+            latitude=latitude,
+            longitude=longitude
         )
         
         messages.success(request, 'Material donated successfully!')

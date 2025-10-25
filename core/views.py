@@ -79,46 +79,35 @@ def feed_view(request):
 
 @login_required
 def explore_view(request):
-    """Explore page showing all posts"""
+    """Explore page with all posts and user search"""
     search_query = request.GET.get('search', '').strip()
-    
-    posts = Post.objects.select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
-    
-    # Add is_liked and is_following attributes to each post
-    for post in posts:
-        post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
-        post.is_following = UserFollowing.objects.filter(
-            user=request.user, 
-            following_user=post.author
-        ).exists()
-    
-    # Pagination
-    paginator = Paginator(posts, 20)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-    
-    # Search users if query provided
     search_results = []
+    
     if search_query:
         search_results = User.objects.filter(
             Q(username__icontains=search_query) | 
             Q(first_name__icontains=search_query) | 
             Q(last_name__icontains=search_query)
-        ).exclude(id=request.user.id)[:10]
+        ).exclude(id=request.user.id)
         
-        # Check if current user is following each result
+        # Add is_following attribute to each user
         for user in search_results:
-            user.is_following = UserFollowing.objects.filter(
-                user=request.user,
-                following_user=user
-            ).exists()
+            user.is_following = UserFollowing.is_following(request.user, user)
+    
+    posts = Post.objects.select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
+    
+    # Add is_liked attribute to each post
+    for post in posts:
+        post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
+    
+    # Get unread notifications count
+    unread_notifications_count = Notification.objects.filter(recipient=request.user, is_read=False).count()
     
     return render(request, 'core/explore.html', {
-        'posts': page_obj,
-        'is_paginated': paginator.num_pages > 1,
-        'page_obj': page_obj,
+        'posts': posts,
         'search_query': search_query,
-        'search_results': search_results
+        'search_results': search_results,
+        'unread_notifications_count': unread_notifications_count,
     })
 
 
@@ -195,7 +184,33 @@ def like_post_view(request, slug):
     post = get_object_or_404(Post, slug=slug)
     
     if request.method == 'POST':
-        Like.objects.get_or_create(user=request.user, post=post)
+        like, created = Like.objects.get_or_create(user=request.user, post=post)
+        
+        # Broadcast like update via WebSocket
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        
+        channel_layer = get_channel_layer()
+        if channel_layer:
+            async_to_sync(channel_layer.group_send)(
+                'post_updates',
+                {
+                    'type': 'post_like_update',
+                    'post_id': post.id,
+                    'like_count': post.like_count,
+                    'user_id': request.user.id,
+                    'action': 'like'
+                }
+            )
+        
+        # Return JSON response for AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({
+                'status': 'success',
+                'like_count': post.like_count,
+                'liked': True
+            })
+        
         messages.success(request, 'Post liked!')
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
@@ -208,6 +223,32 @@ def unlike_post_view(request, slug):
     
     if request.method == 'POST':
         Like.objects.filter(user=request.user, post=post).delete()
+        
+        # Broadcast unlike update via WebSocket
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        
+        channel_layer = get_channel_layer()
+        if channel_layer:
+            async_to_sync(channel_layer.group_send)(
+                'post_updates',
+                {
+                    'type': 'post_like_update',
+                    'post_id': post.id,
+                    'like_count': post.like_count,
+                    'user_id': request.user.id,
+                    'action': 'unlike'
+                }
+            )
+        
+        # Return JSON response for AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({
+                'status': 'success',
+                'like_count': post.like_count,
+                'liked': False
+            })
+        
         messages.success(request, 'Post unliked!')
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
@@ -215,31 +256,90 @@ def unlike_post_view(request, slug):
 
 @login_required
 def create_comment_view(request, slug):
-    """Create a comment on a post"""
+    """Create a comment or reply on a post"""
     import random
     post = get_object_or_404(Post, slug=slug)
     
     if request.method == 'POST':
         content = request.POST.get('content', '').strip()
+        parent_id = request.POST.get('parent_id', None)
         
         if content:
-            Comment.objects.create(
+            # Create comment or reply
+            comment = Comment.objects.create(
                 author=request.user,
                 post=post,
-                content=content
+                content=content,
+                parent_id=parent_id if parent_id else None
             )
             
-            # Create notification for post author (randomly, like Facebook)
-            # Only notify if commenter is not the post author
-            if request.user != post.author and random.choice([True, False]):
-                from .models import Notification
-                Notification.objects.create(
-                    recipient=post.author,
-                    sender=request.user,
-                    notification_type='comment',
-                    message=f'{request.user.username} commented on your post',
-                    post=post
+            # Broadcast comment update via WebSocket
+            from channels.layers import get_channel_layer
+            from asgiref.sync import async_to_sync
+            
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    'post_updates',
+                    {
+                        'type': 'post_comment_update',
+                        'post_id': post.id,
+                        'comment_count': post.comment_count,
+                        'comment': {
+                            'id': comment.id,
+                            'content': comment.content,
+                            'author_username': comment.author.username,
+                            'author_id': comment.author.id,
+                            'created_at': comment.created_at.isoformat(),
+                            'parent_id': parent_id,
+                        }
+                    }
                 )
+            
+            # Create notifications
+            from .models import Notification
+            
+            if parent_id:
+                # This is a reply - notify the parent comment author
+                try:
+                    parent_comment = Comment.objects.get(id=parent_id)
+                    if request.user != parent_comment.author:
+                        Notification.objects.create(
+                            recipient=parent_comment.author,
+                            sender=request.user,
+                            notification_type='reply',
+                            message=f'{request.user.username} replied to your comment',
+                            post=post,
+                            comment=comment
+                        )
+                except Comment.DoesNotExist:
+                    pass
+            else:
+                # This is a top-level comment - notify post author
+                if request.user != post.author:
+                    Notification.objects.create(
+                        recipient=post.author,
+                        sender=request.user,
+                        notification_type='comment',
+                        message=f'{request.user.username} commented on your post',
+                        post=post,
+                        comment=comment
+                    )
+            
+            # Return JSON response for AJAX requests
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+                return JsonResponse({
+                    'status': 'success',
+                    'comment_count': post.comment_count,
+                    'comment': {
+                        'id': comment.id,
+                        'content': comment.content,
+                        'author_username': comment.author.username,
+                        'author_id': comment.author.id,
+                        'created_at': comment.created_at.isoformat(),
+                        'parent_id': parent_id,
+                    }
+                })
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
 
@@ -887,6 +987,55 @@ def get_unread_count(request):
     return Response({
         'unread_count': unread_count
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_post_stats(request):
+    """Get like and comment counts for multiple posts"""
+    post_ids = request.GET.get('ids', '').split(',')
+    post_ids = [int(pid) for pid in post_ids if pid.strip().isdigit()]
+    
+    if not post_ids:
+        return Response({'posts': []})
+    
+    posts = Post.objects.filter(id__in=post_ids).annotate(
+        like_count_db=Count('likes', distinct=True),
+        comment_count_db=Count('comments', distinct=True)
+    ).values('id', 'like_count_db', 'comment_count_db')
+    
+    result = [{
+        'id': post['id'],
+        'like_count': post['like_count_db'],
+        'comment_count': post['comment_count_db']
+    } for post in posts]
+    
+    return Response({'posts': result})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def search_suggestions(request):
+    """Get user search suggestions for autocomplete - search by username only"""
+    query = request.GET.get('q', '').strip().lower()
+    
+    if len(query) < 1:
+        return Response({'users': []})
+    
+    # Search users by username only (case-insensitive, starts with query)
+    users = User.objects.filter(
+        username__istartswith=query
+    ).exclude(id=request.user.id).order_by('username')[:10]
+    
+    result = [{
+        'id': user.id,
+        'username': user.username,
+        'full_name': user.get_full_name() or user.username,
+        'initials': user.get_initials(),
+        'profile_picture': user.profile_picture.url if user.profile_picture else None,
+    } for user in users]
+    
+    return Response({'users': result})
 
 
 # ============= Post Views =============

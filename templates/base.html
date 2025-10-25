@@ -444,6 +444,118 @@
             });
         }
         
+        // Real-time post updates using polling (works without Redis/WebSocket)
+        {% if user.is_authenticated %}
+        let postStatsCache = {};
+        let pollingInterval = null;
+        let isPolling = false;
+
+        function updateLikeCount(postId, likeCount) {
+            const likeCountEl = document.getElementById(`like-count-${postId}`);
+            if (likeCountEl) {
+                likeCountEl.textContent = `${likeCount} ${likeCount === 1 ? 'like' : 'likes'}`;
+            }
+        }
+
+        function updateCommentCount(postId, commentCount) {
+            const commentCountEl = document.getElementById(`comment-count-${postId}`);
+            if (commentCountEl) {
+                commentCountEl.textContent = `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`;
+            }
+        }
+
+        async function pollPostStats() {
+            if (isPolling) return;
+            isPolling = true;
+
+            try {
+                // Get all visible post IDs
+                const postElements = document.querySelectorAll('[id^="like-count-"]');
+                const postIds = Array.from(postElements).map(el => {
+                    const match = el.id.match(/like-count-(\d+)/);
+                    return match ? match[1] : null;
+                }).filter(id => id !== null);
+
+                if (postIds.length === 0) {
+                    isPolling = false;
+                    return;
+                }
+
+                // Fetch stats for all posts
+                const response = await fetch(`/api/posts/stats/?ids=${postIds.join(',')}`, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    // Update each post's stats if changed
+                    data.posts.forEach(post => {
+                        const cached = postStatsCache[post.id];
+                        
+                        if (!cached || cached.like_count !== post.like_count) {
+                            updateLikeCount(post.id, post.like_count);
+                            postStatsCache[post.id] = post;
+                        }
+                        
+                        if (!cached || cached.comment_count !== post.comment_count) {
+                            updateCommentCount(post.id, post.comment_count);
+                            postStatsCache[post.id] = post;
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Error polling post stats:', error);
+            } finally {
+                isPolling = false;
+            }
+        }
+
+        // Start polling when on feed or explore pages
+        function startPostPolling() {
+            const currentPath = window.location.pathname;
+            if (currentPath.includes('/feed/') || currentPath.includes('/explore/')) {
+                console.log('📊 Starting real-time post updates polling');
+                
+                // Poll every 3 seconds
+                pollingInterval = setInterval(pollPostStats, 3000);
+                
+                // Initial poll
+                pollPostStats();
+            }
+        }
+
+        // Stop polling when leaving page
+        function stopPostPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+                console.log('⏹️ Stopped post updates polling');
+            }
+        }
+
+        // Start polling when page loads
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startPostPolling);
+        } else {
+            startPostPolling();
+        }
+
+        // Stop polling when page unloads
+        window.addEventListener('beforeunload', stopPostPolling);
+
+        // Restart polling when page becomes visible
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) {
+                startPostPolling();
+            } else {
+                stopPostPolling();
+            }
+        });
+        {% endif %}
+        
     </script>
 </body>
 </html>

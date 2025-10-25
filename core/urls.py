@@ -47,16 +47,21 @@ urlpatterns = [
     path('users/<str:username>/followers/', views.followers_list_view, name='followers_list'),
     path('users/<str:username>/following/', views.following_list_view, name='following_list'),
     
-    # API endpoints
+    # API endpoints - ALL specific paths MUST come before router and username patterns
+    path('api/posts/stats/', views.get_post_stats, name='get_post_stats'),
+    path('api/users/search-suggestions/', views.search_suggestions, name='search_suggestions'),
+    path('api/users/mutual-followers/', views.get_mutual_followers, name='get_mutual_followers'),
+    path('api/users/donation-stats/', material_views.get_user_donation_stats, name='my_donation_stats'),
+    
+    # DRF Router - comes after specific paths
     path('api/', include(router.urls)),
     
-    # Follow system endpoints
+    # Follow system endpoints - username patterns come last
     path('api/users/<str:username>/follow/', views.follow_user, name='follow_user'),
     path('api/users/<str:username>/unfollow/', views.unfollow_user, name='unfollow_user'),
     path('api/users/<str:username>/following-status/', views.check_following_status, name='check_following_status'),
     path('api/users/<str:username>/followers/', views.get_followers, name='get_followers'),
     path('api/users/<str:username>/following/', views.get_following, name='get_following'),
-    path('api/users/mutual-followers/', views.get_mutual_followers, name='get_mutual_followers'),
     
     # Chat system endpoints
     path('api/conversations/', views.get_conversations, name='get_conversations'),
@@ -94,6 +99,6 @@ urlpatterns = [
     path('api/requests/<int:request_id>/mark-not-received/', material_views.mark_not_received, name='mark_not_received'),
     path('api/requests/<int:request_id>/submit-feedback/', material_views.submit_feedback, name='submit_feedback'),
     path('api/materials/<int:material_id>/feedback/', material_views.get_donation_feedback, name='get_donation_feedback'),
-    path('api/users/donation-stats/', material_views.get_user_donation_stats, name='my_donation_stats'),
+    # Moved to top with other specific paths - path('api/users/donation-stats/', material_views.get_user_donation_stats, name='my_donation_stats'),
     path('api/users/<str:username>/donation-stats/', material_views.get_user_donation_stats, name='user_donation_stats'),
 ]

@@ -266,3 +266,57 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             'type': 'notification',
             'notification': event['notification']
         }))
+
+
+class PostUpdateConsumer(AsyncWebsocketConsumer):
+    """WebSocket consumer for real-time post updates (likes and comments)"""
+    
+    async def connect(self):
+        """Handle WebSocket connection"""
+        self.user = self.scope['user']
+        
+        # Check if user is authenticated
+        if not self.user.is_authenticated:
+            await self.close()
+            return
+        
+        # Join a general post updates group
+        self.room_group_name = 'post_updates'
+        
+        await self.channel_layer.group_add(
+            self.room_group_name,
+            self.channel_name
+        )
+        
+        await self.accept()
+    
+    async def disconnect(self, close_code):
+        """Handle WebSocket disconnection"""
+        if hasattr(self, 'room_group_name'):
+            await self.channel_layer.group_discard(
+                self.room_group_name,
+                self.channel_name
+            )
+    
+    async def receive(self, text_data):
+        """Receive message from WebSocket"""
+        pass  # Post updates are one-way (server to client)
+    
+    async def post_like_update(self, event):
+        """Send like update to WebSocket"""
+        await self.send(text_data=json.dumps({
+            'type': 'like_update',
+            'post_id': event['post_id'],
+            'like_count': event['like_count'],
+            'user_id': event['user_id'],
+            'action': event['action']  # 'like' or 'unlike'
+        }))
+    
+    async def post_comment_update(self, event):
+        """Send comment update to WebSocket"""
+        await self.send(text_data=json.dumps({
+            'type': 'comment_update',
+            'post_id': event['post_id'],
+            'comment_count': event['comment_count'],
+            'comment': event['comment']
+        }))

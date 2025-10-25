@@ -171,7 +171,7 @@ class Comment(models.Model):
     parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ['created_at']  # Oldest first, like Facebook
 
     def __str__(self):
         return f"{self.author.username}'s comment on {self.post}"
@@ -351,6 +351,7 @@ class Notification(models.Model):
         ('follow', 'New Follower'),
         ('like', 'Post Liked'),
         ('comment', 'New Comment'),
+        ('reply', 'Comment Reply'),
         ('message', 'New Message'),
     ]
     

@@ -12,43 +12,138 @@
     </div>
 
     <!-- Filters -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 mb-8">
-        <form method="get" class="grid md:grid-cols-4 gap-4">
-            <!-- Search -->
-            <div class="md:col-span-2">
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Search</label>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 mb-8" x-data="{ 
+        selectedSemester: '{{ request.GET.semester }}', 
+        selectedCourse: '{{ request.GET.course_code }}',
+        materialType: '{{ request.GET.type }}',
+        courses: {
+            '1': [
+                {code: 'IT 232', name: 'C Programming'},
+                {code: 'MTH 204', name: 'Basic Mathematics'},
+                {code: 'ENG206', name: 'English I'},
+                {code: 'MGT 231', name: 'Foundation of Business Management'},
+                {code: 'IT 231', name: 'Foundation of Information Technology'}
+            ],
+            '2': [
+                {code: 'ENG 203', name: 'Business Communications'},
+                {code: 'IT 233', name: 'Digital Logic'},
+                {code: 'IT 235', name: 'Discrete Structure'},
+                {code: 'IT 234', name: 'Object Oriented Programming with Java'},
+                {code: 'MGT 241', name: 'Organizational Behavior & Human Resource Management'}
+            ],
+            '3': [
+                {code: 'STT 201', name: 'Business Statistics'},
+                {code: 'IT 238', name: 'Data Structure and Algorithms'},
+                {code: 'ACC 201', name: 'Financial Accounting'},
+                {code: 'IT 236', name: 'Microprocessor and Computer Architecture'},
+                {code: 'IT 237', name: 'Web Technology I'}
+            ],
+            '4': [
+                {code: 'IT 240', name: 'Business Data Communication and Networking'},
+                {code: 'ACC 202', name: 'Cost and Management Accounting'},
+                {code: 'IT220', name: 'Database Management System'},
+                {code: 'ECO 206', name: 'Economics for Business'},
+                {code: 'IT 241', name: 'Operating System'},
+                {code: 'IT 239', name: 'Web Technology II'}
+            ],
+            '5': [
+                {code: 'IT 228', name: 'Artificial Intelligence'},
+                {code: 'MKT201', name: 'Fundamentals of Marketing'},
+                {code: 'IT 244', name: 'Information Security'},
+                {code: 'IT 243', name: 'Programming with Python'},
+                {code: 'IT 242', name: 'Software Design and Development'}
+            ],
+            '6': [
+                {code: 'MGT 236', name: 'Business Environment'},
+                {code: 'IT 245', name: 'Business Information Systems'},
+                {code: 'RCH 201', name: 'Business Research Methods'},
+                {code: 'FIN 229', name: 'Fundamentals of Corporate Finance'},
+                {code: 'IT 246', name: 'IT Ethics and Cybersecurity'},
+                {code: 'IT 352', name: 'Project'}
+            ],
+            '7': [
+                {code: 'IT 247', name: 'E-Commerce and Internet Marketing'},
+                {code: 'Elective', name: 'Elective I'},
+                {code: 'MGT 205', name: 'Operations Management'},
+                {code: 'SOC 203', name: 'Sociology for Business Management'},
+                {code: 'MGT 240', name: 'Strategic Management'}
+            ],
+            '8': [
+                {code: 'IT 249', name: 'Business Intelligence'},
+                {code: 'IT 250', name: 'Digital Economy'},
+                {code: 'IT230', name: 'Economics of Information and Communication'},
+                {code: 'Elective', name: 'Elective II'},
+                {code: 'IT 350', name: 'Internship'}
+            ]
+        },
+        getCourses() {
+            return this.selectedSemester ? this.courses[this.selectedSemester] : [];
+        }
+    }">
+        <form method="get" class="space-y-4">
+            <div class="grid md:grid-cols-3 gap-4">
+                <!-- Material Type -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Type</label>
+                    <select name="type" 
+                            x-model="materialType"
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        <option value="">All Types</option>
+                        <option value="book">Physical Books</option>
+                        <option value="pdf">PDF Documents</option>
+                    </select>
+                </div>
+
+                <!-- Semester -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Semester</label>
+                    <select name="semester" 
+                            x-model="selectedSemester"
+                            @change="selectedCourse = ''"
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        <option value="">All Semesters</option>
+                        <option value="1">Semester 1</option>
+                        <option value="2">Semester 2</option>
+                        <option value="3">Semester 3</option>
+                        <option value="4">Semester 4</option>
+                        <option value="5">Semester 5</option>
+                        <option value="6">Semester 6</option>
+                        <option value="7">Semester 7</option>
+                        <option value="8">Semester 8</option>
+                    </select>
+                </div>
+
+                <!-- Course -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Course</label>
+                    <select name="course_code" 
+                            x-model="selectedCourse"
+                            :disabled="!selectedSemester"
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <option value="">All Courses</option>
+                        <template x-for="course in getCourses()" :key="course.code">
+                            <option :value="course.code" x-text="`${course.code} - ${course.name}`"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+
+            <!-- PDF Chapter Search (only shown when PDF type is selected) -->
+            <div x-show="materialType === 'pdf'">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Search PDF Chapters
+                </label>
                 <div class="relative">
                     <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
                     <input type="text" 
-                           name="search" 
-                           value="{{ request.GET.search }}"
-                           placeholder="Search by title, course, or subject..." 
+                           name="chapter_search" 
+                           value="{{ request.GET.chapter_search }}"
+                           placeholder="Search by chapter name or title..." 
                            class="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
                 </div>
             </div>
 
-            <!-- Material Type -->
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Type</label>
-                <select name="type" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
-                    <option value="">All Types</option>
-                    <option value="book" {% if request.GET.type == 'book' %}selected{% endif %}>Physical Books</option>
-                    <option value="pdf" {% if request.GET.type == 'pdf' %}selected{% endif %}>PDF Documents</option>
-                </select>
-            </div>
-
-            <!-- Semester -->
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Semester</label>
-                <select name="semester" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
-                    <option value="">All Semesters</option>
-                    {% for sem in "12345678" %}
-                    <option value="{{ sem }}" {% if request.GET.semester == sem %}selected{% endif %}>Semester {{ sem }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="md:col-span-4">
                 <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300">
                     <i class="fas fa-filter mr-2"></i>Apply Filters
                 </button>
@@ -104,7 +199,7 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <i class="fas fa-book-open"></i>
-                            <span class="line-clamp-1">{{ material.course }}</span>
+                            <span class="line-clamp-1">{{ material.course_name|default:material.course }}</span>
                         </div>
                         {% if material.material_type == 'book' and material.distance_km != None %}
                         <div class="flex items-center gap-2">
