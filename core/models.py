@@ -281,9 +281,11 @@ class Conversation(models.Model):
         if not UserFollowing.are_mutual_followers(user1, user2):
             return None, False
         
-        # Get material request conversation IDs to exclude
-        material_request_conversation_ids = set(MaterialRequest.objects.filter(
-            conversation__isnull=False
+        # Get ACTIVE material request conversation IDs to exclude
+        # Only exclude conversations that have active or recently completed material requests
+        active_material_request_conversation_ids = set(MaterialRequest.objects.filter(
+            conversation__isnull=False,
+            chat_active=True  # Only exclude if chat is still active
         ).values_list('conversation_id', flat=True))
         
         # Check if a REGULAR (non-material-request) conversation already exists
@@ -293,9 +295,9 @@ class Conversation(models.Model):
             participants=user2
         )
         
-        # Find first conversation that is NOT a material request chat
+        # Find first conversation that is NOT an ACTIVE material request chat
         for conv in existing_conversations:
-            if conv.id not in material_request_conversation_ids:
+            if conv.id not in active_material_request_conversation_ids:
                 return conv, False
         
         # Create new conversation (for regular mutual follower chat)
@@ -312,6 +314,16 @@ class Message(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
+    
+    # Reply to another message (like Messenger)
+    reply_to = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='replies',
+        help_text='Message this is replying to'
+    )
     
     # Optional: Support for media messages
     media_file = models.FileField(

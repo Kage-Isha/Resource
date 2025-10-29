@@ -11,6 +11,31 @@
         <p class="text-gray-600 dark:text-gray-400">Find study materials for your semester and course</p>
     </div>
 
+    <!-- Location Prompt -->
+    {% if user.is_authenticated and needs_location_prompt %}
+    <div class="bg-yellow-50 dark:bg-yellow-900/20 border-l-4 border-yellow-400 p-4 mb-6 rounded-r-lg">
+        <div class="flex items-start">
+            <div class="flex-shrink-0">
+                <i class="fas fa-map-marker-alt text-yellow-400 text-xl"></i>
+            </div>
+            <div class="ml-3 flex-1">
+                <h3 class="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                    Location Required for Physical Books
+                </h3>
+                <p class="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
+                    To browse and request physical books, you need to set your location. Physical books are only available within a 5km radius.
+                </p>
+                <div class="mt-4">
+                    <a href="{% url 'accounts:location_edit' %}?next={{ request.path }}" class="inline-flex items-center px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-gray-600 text-sm font-medium rounded-lg transition duration-300">
+                        <i class="fas fa-map-marker-alt mr-2"></i>
+                        Set Your Location
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Filters -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 mb-8" x-data="{ 
         selectedSemester: '{{ request.GET.semester }}', 
@@ -144,7 +169,7 @@
             </div>
 
             <div>
-                <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300">
+                <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-2 px-6 rounded-lg transition duration-300">
                     <i class="fas fa-filter mr-2"></i>Apply Filters
                 </button>
                 <a href="{% url 'materials:browse' %}" class="ml-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold py-2 px-6 rounded-lg transition duration-300">
@@ -214,7 +239,7 @@
                         {% if material.donor.profile_picture %}
                             <img src="{{ material.donor.profile_picture.url }}" alt="{{ material.donor.username }}" class="w-6 h-6 rounded-full object-cover">
                         {% else %}
-                            <div class="w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
+                            <div class="w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
                                 {{ material.donor.get_initials }}
                             </div>
                         {% endif %}

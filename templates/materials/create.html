@@ -196,7 +196,7 @@
                 <img :src="imagePreview" alt="Preview" class="w-full h-64 object-cover rounded-lg">
                 <button type="button" 
                         @click="imagePreview = null; $el.previousElementSibling.querySelector('input').value = ''"
-                        class="absolute top-2 right-2 px-3 py-1 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+                        class="absolute top-2 right-2 px-3 py-1 bg-red-600 text-gray-600 rounded-lg text-sm hover:bg-red-700">
                     Remove
                 </button>
             </div>
@@ -228,14 +228,14 @@
                 </div>
                 <button type="button" 
                         @click="pdfFile = null; $el.parentElement.previousElementSibling.querySelector('input').value = ''"
-                        class="px-3 py-1 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+                        class="px-3 py-1 bg-red-600 text-gray-600 rounded-lg text-sm hover:bg-red-700">
                     Remove
                 </button>
             </div>
         </div>
 
         <!-- Submit Button -->
-        <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+        <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-3 px-6 rounded-lg transition duration-300">
             Donate Material
         </button>
     </form>

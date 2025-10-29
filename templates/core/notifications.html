@@ -21,13 +21,13 @@
                             {% if notification.sender.profile_picture %}
                                 <img src="{{ notification.sender.profile_picture.url }}" alt="{{ notification.sender.username }}" class="w-11 h-11 rounded-full object-cover">
                             {% else %}
-                                <div class="w-11 h-11 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white font-semibold text-sm">
+                                <div class="w-11 h-11 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold text-sm">
                                     {{ notification.sender.get_initials }}
                                 </div>
                             {% endif %}
                         </a>
                         {% else %}
-                        <div class="w-11 h-11 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center text-white">
+                        <div class="w-11 h-11 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center text-gray-600">
                             <i class="fas fa-bell text-sm"></i>
                         </div>
                         {% endif %}

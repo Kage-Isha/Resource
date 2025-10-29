@@ -237,51 +237,69 @@ class StudyMaterial(models.Model):
             raise ValueError(f"Error saving material: {str(e)}")
     
     @staticmethod
-    def calculate_distance(lat1, lon1, lat2, lon2):
+    def calculate_distance(lat1, lon1, lat2, lon2, use_real_world=True):
         """
-        Calculate distance between two points using Haversine formula
-        Returns distance in kilometers
+        Calculate distance between two points
+        
+        Args:
+            lat1, lon1: Origin coordinates
+            lat2, lon2: Destination coordinates
+            use_real_world: If True, uses routing API for real road distance
+                           If False, uses straight-line Haversine distance
+        
+        Returns:
+            Distance in kilometers
         """
+        from .distance_utils import calculate_real_world_distance, calculate_haversine_distance
+        
         if not all([lat1, lon1, lat2, lon2]):
             return None
         
-        # Radius of Earth in kilometers
-        R = 6371.0
-        
-        # Convert to radians
-        lat1_rad = radians(lat1)
-        lon1_rad = radians(lon1)
-        lat2_rad = radians(lat2)
-        lon2_rad = radians(lon2)
-        
-        # Differences
-        dlat = lat2_rad - lat1_rad
-        dlon = lon2_rad - lon1_rad
-        
-        # Haversine formula
-        a = sin(dlat / 2)**2 + cos(lat1_rad) * cos(lat2_rad) * sin(dlon / 2)**2
-        c = 2 * atan2(sqrt(a), sqrt(1 - a))
-        
-        distance = R * c
-        return distance
+        if use_real_world:
+            # Use routing API with fallback to corrected Haversine
+            return calculate_real_world_distance(lat1, lon1, lat2, lon2, use_api='osrm')
+        else:
+            # Use simple straight-line distance
+            return calculate_haversine_distance(lat1, lon1, lat2, lon2)
     
-    def is_within_radius(self, user_lat, user_lon, radius_km=5):
-        """Check if material is within specified radius of user's location"""
+    def is_within_radius(self, user_lat, user_lon, radius_km=5, use_real_world=True):
+        """
+        Check if material is within specified radius of user's location
+        
+        Args:
+            user_lat, user_lon: User's coordinates
+            radius_km: Radius in kilometers (default: 5)
+            use_real_world: If True, uses road distance; if False, uses straight-line
+        
+        Returns:
+            Boolean indicating if within radius
+        """
         if not self.latitude or not self.longitude:
             return False
         
         distance = self.calculate_distance(
             self.latitude, self.longitude,
-            user_lat, user_lon
+            user_lat, user_lon,
+            use_real_world=use_real_world
         )
         
         return distance is not None and distance <= radius_km
     
-    def get_distance_from(self, user_lat, user_lon):
-        """Get distance from user's location"""
+    def get_distance_from(self, user_lat, user_lon, use_real_world=True):
+        """
+        Get distance from user's location
+        
+        Args:
+            user_lat, user_lon: User's coordinates
+            use_real_world: If True, uses road distance; if False, uses straight-line
+        
+        Returns:
+            Distance in kilometers
+        """
         return self.calculate_distance(
             self.latitude, self.longitude,
-            user_lat, user_lon
+            user_lat, user_lon,
+            use_real_world=use_real_world
         )
 
 

@@ -32,6 +32,13 @@ urlpatterns = [
     path('', include('accounts.urls')),
     path('', include('core.urls')),
     path('', include('materials.urls')),
+    
+    # Template-based news URLs
+    path('news/', include('news.template_urls')),
+    
+    # API URLs
+    path('api/news/', include('news.urls')),
+    path('api/admin/', include('accounts.admin_urls')),
 ]
 
 # Serve media files in development

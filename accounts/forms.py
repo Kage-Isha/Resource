@@ -56,6 +56,7 @@ class CustomUserCreationForm(UserCreationForm):
         if CustomUser.objects.filter(username=username).exists():
             raise forms.ValidationError(_("A user with that username already exists."))
         return username
+    
 
 class CustomUserChangeForm(UserChangeForm):
     """A form for updating users with proper password hashing."""
@@ -66,15 +67,38 @@ class CustomUserChangeForm(UserChangeForm):
 
 class UserProfileForm(forms.ModelForm):
     """A form for updating user profile information."""
+    first_name = forms.CharField(
+        label=_("First Name"),
+        max_length=30,
+        required=True,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+    
+    last_name = forms.CharField(
+        label=_("Last Name"),
+        max_length=30,
+        required=True,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+    
+    phone_number = forms.CharField(
+        label=_("Phone Number"),
+        max_length=15,
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Enter your phone number'}),
+    )
+    
+    date_of_birth = forms.DateField(
+        label=_("Date of Birth"),
+        required=False,
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+    )
+    
     class Meta:
         model = CustomUser
         fields = ['first_name', 'last_name', 'phone_number', 'profile_picture', 'bio', 'date_of_birth']
         widgets = {
-            'first_name': forms.TextInput(attrs={'class': 'form-control'}),
-            'last_name': forms.TextInput(attrs={'class': 'form-control'}),
-            'phone_number': forms.TextInput(attrs={'class': 'form-control'}),
-            'bio': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
-            'date_of_birth': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'bio': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Tell us about yourself'}),
         }
 
 class UserLocationForm(forms.ModelForm):

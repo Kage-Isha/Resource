@@ -86,6 +86,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
     async def handle_chat_message(self, data):
         """Handle incoming chat message"""
         content = data.get('message', '').strip()
+        reply_to_id = data.get('reply_to_id') or data.get('reply_to')
         
         if not content:
             return
@@ -99,7 +100,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return
         
         # Save message to database
-        message = await self.save_message(content)
+        message = await self.save_message(content, reply_to_id)
         
         if message:
             # Prepare message data with enhanced fields for UI
@@ -113,6 +114,13 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 'created_at': message.created_at.strftime('%b %d, %I:%M %p'),
                 'is_read': message.is_read,
                 'is_own': False,  # Will be set by client based on sender_id
+                'media_file': message.media_file.url if message.media_file else None,
+                'reply_to': {
+                    'id': message.reply_to.id,
+                    'content': message.reply_to.content,
+                    'sender_name': message.reply_to.sender.username,
+                    'media_file': message.reply_to.media_file.url if message.reply_to.media_file else None,
+                } if message.reply_to else None,
             }
             
             # Cache message in Redis
@@ -204,14 +212,24 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return False
     
     @database_sync_to_async
-    def save_message(self, content):
+    def save_message(self, content, reply_to_id=None):
         """Save message to database"""
         try:
             conversation = Conversation.objects.get(id=self.conversation_id)
+            
+            # Get reply_to message if provided
+            reply_to_message = None
+            if reply_to_id:
+                try:
+                    reply_to_message = Message.objects.get(id=reply_to_id, conversation=conversation)
+                except Message.DoesNotExist:
+                    pass
+            
             message = Message.objects.create(
                 conversation=conversation,
                 sender=self.user,
-                content=content
+                content=content,
+                reply_to=reply_to_message
             )
             return message
         except Exception as e:

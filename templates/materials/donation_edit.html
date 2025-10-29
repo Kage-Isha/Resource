@@ -151,11 +151,11 @@
 
             <!-- Action Buttons -->
             <div class="flex gap-4 pt-6 border-t border-gray-200 dark:border-gray-700">
-                <button type="submit" class="flex-1 bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                <button type="submit" class="flex-1 bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
                     <i class="fas fa-save"></i>
                     Save Changes
                 </button>
-                <a href="{% url 'materials:my_donations' %}" class="flex-1 text-center bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                <a href="{% url 'materials:my_donations' %}" class="flex-1 text-center bg-gray-600 hover:bg-gray-700 text-gray-600 font-semibold py-3 px-6 rounded-lg transition duration-300">
                     Cancel
                 </a>
             </div>
@@ -170,7 +170,7 @@
         </p>
         <form method="post" action="{% url 'materials:delete' material.id %}" onsubmit="return confirm('Are you sure you want to delete this donation? This action cannot be undone.');">
             {% csrf_token %}
-            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
+            <button type="submit" class="bg-red-600 hover:bg-red-700 text-gray-600 font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
                 <i class="fas fa-trash"></i>
                 Delete Donation
             </button>

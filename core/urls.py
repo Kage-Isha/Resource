@@ -49,7 +49,7 @@ urlpatterns = [
     
     # API endpoints - ALL specific paths MUST come before router and username patterns
     path('api/posts/stats/', views.get_post_stats, name='get_post_stats'),
-    path('api/users/search-suggestions/', views.search_suggestions, name='search_suggestions'),
+    path('api/search-suggestions/', views.search_suggestions, name='search_suggestions'),
     path('api/users/mutual-followers/', views.get_mutual_followers, name='get_mutual_followers'),
     path('api/users/donation-stats/', material_views.get_user_donation_stats, name='my_donation_stats'),
     
@@ -57,11 +57,11 @@ urlpatterns = [
     path('api/', include(router.urls)),
     
     # Follow system endpoints - username patterns come last
-    path('api/users/<str:username>/follow/', views.follow_user, name='follow_user'),
-    path('api/users/<str:username>/unfollow/', views.unfollow_user, name='unfollow_user'),
+    path('api/users/<str:username>/follow/', views.follow_user, name='api_follow_user'),
+    path('api/users/<str:username>/unfollow/', views.unfollow_user, name='api_unfollow_user'),
     path('api/users/<str:username>/following-status/', views.check_following_status, name='check_following_status'),
-    path('api/users/<str:username>/followers/', views.get_followers, name='get_followers'),
-    path('api/users/<str:username>/following/', views.get_following, name='get_following'),
+    path('api/users/<str:username>/followers/', views.get_followers, name='api_get_followers'),
+    path('api/users/<str:username>/following/', views.get_following, name='api_get_following'),
     
     # Chat system endpoints
     path('api/conversations/', views.get_conversations, name='get_conversations'),

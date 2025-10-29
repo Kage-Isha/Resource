@@ -306,6 +306,23 @@
     animation: float 3s ease-in-out infinite;
 }
 
+/* Diagonal Floating Animation - Left Bottom to Top Center to Right Bottom */
+@keyframes diagonalFloat {
+    0% {
+        transform: translate(-30px, 20px);
+    }
+    50% {
+        transform: translate(0px, -20px);
+    }
+    100% {
+        transform: translate(30px, 20px);
+    }
+}
+
+.diagonal-float {
+    animation: diagonalFloat 6s ease-in-out infinite;
+}
+
 /* Shimmer Effect */
 .shimmer {
     position: relative;

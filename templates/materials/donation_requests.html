@@ -23,7 +23,7 @@
                     </span>
                 </div>
             </div>
-            <a href="{% url 'materials:edit' material.id %}" class="bg-primary-600 hover:bg-primary-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
+            <a href="{% url 'materials:edit' material.id %}" class="bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
                 <i class="fas fa-edit"></i>
                 <span>Edit Donation</span>
             </a>
@@ -66,7 +66,7 @@
                             {% if request.requester.profile_picture %}
                                 <img src="{{ request.requester.profile_picture.url }}" alt="{{ request.requester.username }}" class="w-12 h-12 rounded-full object-cover">
                             {% else %}
-                                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white font-semibold">
+                                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold">
                                     {{ request.requester.get_initials }}
                                 </div>
                             {% endif %}
@@ -122,10 +122,10 @@
                 <div class="pt-4 border-t border-gray-200 dark:border-gray-700">
                     {% if request.status == 'pending' %}
                         <div class="flex gap-2">
-                            <button onclick="approveRequest({{ request.id }})" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                            <button onclick="approveRequest({{ request.id }})" class="flex-1 bg-green-600 hover:bg-green-700 text-gray-600 font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
                                 <i class="fas fa-check"></i> Approve & Start Chat
                             </button>
-                            <button onclick="rejectRequest({{ request.id }})" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                            <button onclick="rejectRequest({{ request.id }})" class="flex-1 bg-red-600 hover:bg-red-700 text-gray-600 font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
                                 <i class="fas fa-times"></i> Reject
                             </button>
                         </div>
@@ -151,7 +151,7 @@
                             <i class="fas fa-check-circle"></i> Successfully completed! Chat closed.
                         </div>
                         {% if request.requester_feedback %}
-                        <button onclick="viewFeedback({{ request.id }})" class="w-full bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300">
+                        <button onclick="viewFeedback({{ request.id }})" class="w-full bg-gray-600 hover:bg-gray-700 text-gray-600 font-medium py-2 px-4 rounded-lg transition duration-300">
                             <i class="fas fa-comment"></i> View Feedback
                         </button>
                         {% endif %}

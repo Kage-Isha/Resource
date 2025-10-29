@@ -12,11 +12,12 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
-            'bio', 'profile_picture', 'current_semester', 'course',
+            'bio', 'profile_picture', 'current_semester',
             'phone_number', 'latitude', 'longitude',
-            'successful_donations_count', 'date_joined'
+            'successful_donations_count', 'date_joined',
+            'is_staff', 'is_superuser'
         ]
-        read_only_fields = ['id', 'successful_donations_count', 'date_joined']
+        read_only_fields = ['id', 'successful_donations_count', 'date_joined', 'is_staff', 'is_superuser']
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
@@ -28,7 +29,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'username', 'email', 'password', 'password2',
-            'first_name', 'last_name', 'current_semester', 'course',
+            'first_name', 'last_name', 'current_semester',
             'phone_number', 'latitude', 'longitude'
         ]
     
@@ -60,7 +61,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'first_name', 'last_name', 'bio', 'profile_picture',
-            'current_semester', 'course', 'phone_number'
+            'current_semester', 'phone_number'
         ]
 
 
@@ -71,3 +72,150 @@ class UserBasicSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'username', 'first_name', 'last_name', 'profile_picture']
         read_only_fields = fields
+
+
+class UserListSerializer(serializers.ModelSerializer):
+    """Serializer for user list in admin panel"""
+    full_name = serializers.SerializerMethodField()
+    posts_count = serializers.SerializerMethodField()
+    materials_count = serializers.SerializerMethodField()
+    news_count = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email', 'full_name', 'first_name', 'last_name',
+            'profile_picture', 'is_active', 'is_verified', 'is_staff',
+            'current_semester', 'date_joined', 'posts_count', 'materials_count',
+            'news_count', 'successful_donations_count'
+        ]
+        read_only_fields = fields
+    
+    def get_full_name(self, obj):
+        return obj.full_name
+    
+    def get_posts_count(self, obj):
+        try:
+            return obj.posts.count()
+        except:
+            return 0
+    
+    def get_materials_count(self, obj):
+        try:
+            return obj.materials.count()
+        except:
+            return 0
+    
+    def get_news_count(self, obj):
+        return 0  # News cannot be posted by users
+
+
+class UserDetailSerializer(serializers.ModelSerializer):
+    """Detailed serializer for user profile in admin panel"""
+    full_name = serializers.SerializerMethodField()
+    posts_count = serializers.SerializerMethodField()
+    materials_count = serializers.SerializerMethodField()
+    news_count = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email', 'full_name', 'first_name', 'last_name',
+            'profile_picture', 'bio', 'date_of_birth', 'phone_number',
+            'address', 'city', 'country', 'postal_code', 'latitude', 'longitude',
+            'current_semester', 'is_active', 'is_verified', 'is_staff', 'is_superuser',
+            'facebook_url', 'twitter_url', 'linkedin_url',
+            'successful_donations_count', 'date_joined', 'last_login',
+            'posts_count', 'materials_count', 'news_count'
+        ]
+        read_only_fields = fields
+    
+    def get_full_name(self, obj):
+        return obj.full_name
+    
+    def get_posts_count(self, obj):
+        try:
+            return obj.posts.count()
+        except:
+            return 0
+    
+    def get_materials_count(self, obj):
+        try:
+            return obj.materials.count()
+        except:
+            return 0
+    
+    def get_news_count(self, obj):
+        return 0  # News cannot be posted by users
+
+
+class AdminCreateSerializer(serializers.ModelSerializer):
+    """Serializer for creating admin users (staff)"""
+    password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
+    password2 = serializers.CharField(write_only=True, required=True)
+    
+    class Meta:
+        model = User
+        fields = [
+            'username', 'email', 'password', 'password2',
+            'first_name', 'last_name', 'phone_number'
+        ]
+    
+    def validate(self, attrs):
+        if attrs['password'] != attrs['password2']:
+            raise serializers.ValidationError({"password": "Password fields didn't match."})
+        return attrs
+    
+    def validate_email(self, value):
+        # Check if email exists across all users (including superadmins and regular users)
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        return value
+    
+    def validate_username(self, value):
+        # Allow duplicate usernames between admins and regular users
+        # Only check if username exists among other admins (staff users)
+        if User.objects.filter(username=value, is_staff=True).exists():
+            raise serializers.ValidationError("An admin with this username already exists.")
+        return value
+    
+    def create(self, validated_data):
+        validated_data.pop('password2')
+        password = validated_data.pop('password')
+        
+        # Create user with staff privileges
+        user = User.objects.create(
+            **validated_data,
+            is_staff=True,
+            is_active=True,
+            is_verified=True
+        )
+        user.set_password(password)
+        user.save()
+        return user
+
+
+class AdminListSerializer(serializers.ModelSerializer):
+    """Serializer for listing admin users"""
+    full_name = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email', 'full_name', 'first_name', 'last_name',
+            'profile_picture', 'is_active', 'phone_number', 'date_joined', 'last_login'
+        ]
+        read_only_fields = fields
+    
+    def get_full_name(self, obj):
+        return obj.full_name
+
+
+class AdminUpdateSerializer(serializers.ModelSerializer):
+    """Serializer for updating admin users"""
+    
+    class Meta:
+        model = User
+        fields = [
+            'first_name', 'last_name', 'phone_number', 'is_active'
+        ]

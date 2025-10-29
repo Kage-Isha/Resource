@@ -31,42 +31,71 @@ def browse_materials_view(request):
     if chapter_search and material_type == 'pdf':
         materials = materials.filter(title__icontains=chapter_search)
     
-    # Filter physical books by 5km radius if user has location
-    if request.user.is_authenticated and hasattr(request.user, 'user_location'):
-        try:
-            user_location = request.user.user_location
-            if user_location.latitude and user_location.longitude:
-                print(f"DEBUG: User {request.user.username} location: {user_location.latitude}, {user_location.longitude}")
-                # Filter books within 5km radius
-                filtered_materials = []
-                for material in materials:
-                    # PDFs are always available (digital)
-                    if material.material_type == 'pdf':
-                        filtered_materials.append(material)
-                    # Books must be within 5km
-                    elif material.material_type == 'book':
-                        print(f"DEBUG: Book '{material.title}' location: {material.latitude}, {material.longitude}")
-                        # Only show books that have location data
-                        if material.latitude and material.longitude:
-                            distance = material.get_distance_from(user_location.latitude, user_location.longitude)
-                            print(f"DEBUG: Distance: {distance:.2f} km")
-                            if material.is_within_radius(user_location.latitude, user_location.longitude, 5):
-                                # Add distance for display
-                                material.distance_km = distance
-                                filtered_materials.append(material)
-                                print(f"DEBUG: Book INCLUDED (within 5km)")
-                            else:
-                                print(f"DEBUG: Book EXCLUDED (too far)")
-                        else:
-                            print(f"DEBUG: Book EXCLUDED (no location data)")
-                materials = filtered_materials
-                print(f"DEBUG: Total materials after filtering: {len(filtered_materials)}")
-        except Exception as e:
-            # If user has no location, show all materials
-            print(f"DEBUG: Exception in location filtering: {e}")
-            pass
+    # Check if user has location set
+    user_has_location = False
+    needs_location_prompt = False
     
-    return render(request, 'materials/browse.html', {'materials': materials})
+    # Filter physical books by 5km radius if user has location
+    if request.user.is_authenticated:
+        # First check CustomUser model for location
+        if request.user.latitude and request.user.longitude:
+            user_has_location = True
+            lat = request.user.latitude
+            lon = request.user.longitude
+            print(f"DEBUG: User {request.user.username} location from CustomUser: {lat}, {lon}")
+        # Then check UserLocation model
+        elif hasattr(request.user, 'user_location'):
+            try:
+                user_location = request.user.user_location
+                if user_location.latitude and user_location.longitude:
+                    user_has_location = True
+                    lat = user_location.latitude
+                    lon = user_location.longitude
+                    print(f"DEBUG: User {request.user.username} location from UserLocation: {lat}, {lon}")
+            except Exception as e:
+                print(f"DEBUG: Exception accessing user_location: {e}")
+        
+        if user_has_location:
+            # Filter books within 5km radius
+            filtered_materials = []
+            for material in materials:
+                # PDFs are always available (digital)
+                if material.material_type == 'pdf':
+                    filtered_materials.append(material)
+                # Books must be within 5km
+                elif material.material_type == 'book':
+                    print(f"DEBUG: Book '{material.title}' location: {material.latitude}, {material.longitude}")
+                    # Only show books that have location data
+                    if material.latitude and material.longitude:
+                        distance = material.get_distance_from(lat, lon, use_real_world=True)
+                        print(f"="*60)
+                        print(f"DEBUG BROWSE: Book '{material.title}'")
+                        print(f"DEBUG BROWSE: Material location: ({material.latitude}, {material.longitude})")
+                        print(f"DEBUG BROWSE: User location: ({lat}, {lon})")
+                        print(f"DEBUG BROWSE: Calculated distance: {distance:.2f} km")
+                        print(f"="*60)
+                        if material.is_within_radius(lat, lon, 5, use_real_world=True):
+                            # Add distance for display
+                            material.distance_km = distance
+                            filtered_materials.append(material)
+                            print(f"DEBUG: Book INCLUDED (within 5km)")
+                        else:
+                            print(f"DEBUG: Book EXCLUDED (too far)")
+                    else:
+                        print(f"DEBUG: Book EXCLUDED (no location data)")
+            materials = filtered_materials
+            print(f"DEBUG: Total materials after filtering: {len(filtered_materials)}")
+        else:
+            # Only prompt for location if there are physical books to show
+            has_physical_books = materials.filter(material_type='book').exists()
+            if has_physical_books:
+                needs_location_prompt = True
+    
+    return render(request, 'materials/browse.html', {
+        'materials': materials,
+        'user_has_location': user_has_location,
+        'needs_location_prompt': needs_location_prompt
+    })
 
 
 def material_detail_view(request, material_id):
@@ -143,7 +172,11 @@ def create_donation_view(request):
 @login_required
 def my_donations_view(request):
     """User's donations with request counts"""
-    materials = StudyMaterial.objects.filter(donor=request.user).order_by('-created_at')
+    # Only show active donations (exclude completed/inactive ones)
+    materials = StudyMaterial.objects.filter(
+        donor=request.user,
+        is_active=True
+    ).order_by('-created_at')
     
     # Add request count for each material
     for material in materials:

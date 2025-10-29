@@ -8,7 +8,7 @@
             {% if post.author.profile_picture %}
                 <img src="{{ post.author.profile_picture.url }}" alt="{{ post.author.username }}" class="w-12 h-12 rounded-full object-cover">
             {% else %}
-                <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-white font-medium">
+                <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 font-medium">
                     {{ post.author.get_initials }}
                 </div>
             {% endif %}
@@ -110,7 +110,7 @@
                     {% if comment.author.profile_picture %}
                         <img src="{{ comment.author.profile_picture.url }}" alt="{{ comment.author.username }}" class="w-8 h-8 rounded-full">
                     {% else %}
-                        <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
+                        <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
                             {{ comment.author.get_initials }}
                         </div>
                     {% endif %}
@@ -156,7 +156,7 @@
                     {% if comment.author.profile_picture %}
                         <img src="{{ comment.author.profile_picture.url }}" alt="{{ comment.author.username }}" class="w-8 h-8 rounded-full">
                     {% else %}
-                        <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
+                        <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
                             {{ comment.author.get_initials }}
                         </div>
                     {% endif %}
@@ -185,7 +185,7 @@
                                 {% if reply.author.profile_picture %}
                                     <img src="{{ reply.author.profile_picture.url }}" alt="{{ reply.author.username }}" class="w-6 h-6 rounded-full">
                                 {% else %}
-                                    <div class="w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
+                                    <div class="w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
                                         {{ reply.author.get_initials }}
                                     </div>
                                 {% endif %}
@@ -212,7 +212,7 @@
                                        placeholder="Write a reply..."
                                        required
                                        class="flex-1 px-3 py-1.5 text-sm border border-gray-300 bg-white text-gray-900 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500">
-                                <button type="submit" class="p-1.5 bg-primary-600 text-white rounded-full hover:bg-primary-700 transition-all">
+                                <button type="submit" class="p-1.5 bg-primary-600 text-gray-600 rounded-full hover:bg-primary-700 transition-all">
                                     <i class="fas fa-paper-plane text-xs"></i>
                                 </button>
                             </form>
@@ -232,7 +232,7 @@
                        placeholder="Write a comment..." 
                        required
                        class="flex-1 px-4 py-2 border border-gray-300 bg-white text-gray-900 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500">
-                <button type="submit" class="p-2 bg-primary-600 text-white rounded-full hover:bg-primary-700 transition-all">
+                <button type="submit" class="p-2 bg-primary-600 text-gray-600 rounded-full hover:bg-primary-700 transition-all">
                     <i class="fas fa-paper-plane"></i>
                 </button>
             </form>
@@ -344,7 +344,7 @@ document.addEventListener('submit', function(e) {
                                 {% if user.profile_picture %}
                                 <img src="{{ user.profile_picture.url }}" alt="${currentUser}" class="w-6 h-6 rounded-full">
                                 {% else %}
-                                <div class="w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
+                                <div class="w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
                                     ${userInitials}
                                 </div>
                                 {% endif %}
@@ -376,7 +376,7 @@ document.addEventListener('submit', function(e) {
                             {% if user.profile_picture %}
                             <img src="{{ user.profile_picture.url }}" alt="${currentUser}" class="w-8 h-8 rounded-full">
                             {% else %}
-                            <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
+                            <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
                                 ${userInitials}
                             </div>
                             {% endif %}
@@ -401,7 +401,7 @@ document.addEventListener('submit', function(e) {
                                                placeholder="Write a reply..."
                                                required
                                                class="flex-1 px-3 py-1.5 text-sm border border-gray-300 bg-white text-gray-900 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500">
-                                        <button type="submit" class="p-1.5 bg-primary-600 text-white rounded-full hover:bg-primary-700 transition-all">
+                                        <button type="submit" class="p-1.5 bg-primary-600 text-gray-600 rounded-full hover:bg-primary-700 transition-all">
                                             <i class="fas fa-paper-plane text-xs"></i>
                                         </button>
                                     </form>

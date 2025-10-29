@@ -88,6 +88,9 @@ def explore_view(request):
             Q(username__icontains=search_query) | 
             Q(first_name__icontains=search_query) | 
             Q(last_name__icontains=search_query)
+        ).filter(
+            is_staff=False,
+            is_superuser=False
         ).exclude(id=request.user.id)
         
         # Add is_following attribute to each user
@@ -377,9 +380,21 @@ def follow_user_view(request, username):
                 message=f'{request.user.username} started following you'
             )
         
+        # Return JSON for AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({
+                'status': 'success',
+                'message': f'You are now following {username}!',
+                'following': True
+            })
+        
         messages.success(request, f'You are now following {username}!')
     
-    return redirect(request.META.get('HTTP_REFERER', 'core:profile', args=[username]))
+    # Redirect back to the previous page or profile
+    referer = request.META.get('HTTP_REFERER')
+    if referer:
+        return redirect(referer)
+    return redirect('core:profile', username=username)
 
 
 @login_required
@@ -392,9 +407,22 @@ def unfollow_user_view(request, username):
             user=request.user,
             following_user=user_to_unfollow
         ).delete()
+        
+        # Return JSON for AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({
+                'status': 'success',
+                'message': f'You unfollowed {username}!',
+                'following': False
+            })
+        
         messages.success(request, f'You unfollowed {username}!')
     
-    return redirect(request.META.get('HTTP_REFERER', 'core:profile', args=[username]))
+    # Redirect back to the previous page or profile
+    referer = request.META.get('HTTP_REFERER')
+    if referer:
+        return redirect(referer)
+    return redirect('core:profile', username=username)
 
 
 @login_required
@@ -615,24 +643,61 @@ def chat_conversation_view(request, conversation_id):
 def send_message_http(request, conversation_id):
     """HTTP endpoint to send a message"""
     if request.method == 'POST':
-        import json
         try:
-            data = json.loads(request.body)
-            content = data.get('content', '').strip()
-            
-            if not content:
-                return JsonResponse({'status': 'error', 'message': 'Message cannot be empty'}, status=400)
-            
             conversation = get_object_or_404(Conversation, id=conversation_id)
             
             if not conversation.can_user_access(request.user):
                 return JsonResponse({'status': 'error', 'message': 'Access denied'}, status=403)
             
-            message = Message.objects.create(
-                conversation=conversation,
-                sender=request.user,
-                content=content
-            )
+            # Check if there's a file upload
+            media_file = request.FILES.get('media_file')
+            reply_to_id = request.POST.get('reply_to_id') or request.POST.get('reply_to')
+            
+            # Get reply_to message if provided
+            reply_to_message = None
+            if reply_to_id:
+                try:
+                    reply_to_message = Message.objects.get(id=reply_to_id, conversation=conversation)
+                except Message.DoesNotExist:
+                    pass
+            
+            if media_file:
+                # Handle file upload (FormData)
+                content = request.POST.get('content', '').strip()
+                
+                message = Message.objects.create(
+                    conversation=conversation,
+                    sender=request.user,
+                    content=content or '',
+                    media_file=media_file,
+                    reply_to=reply_to_message
+                )
+            else:
+                # Handle JSON (text-only message)
+                import json
+                try:
+                    data = json.loads(request.body)
+                    content = data.get('content', '').strip()
+                    if not reply_to_id:
+                        reply_to_id = data.get('reply_to_id') or data.get('reply_to')
+                        if reply_to_id:
+                            try:
+                                reply_to_message = Message.objects.get(id=reply_to_id, conversation=conversation)
+                            except Message.DoesNotExist:
+                                pass
+                except:
+                    # Fallback to POST data
+                    content = request.POST.get('content', '').strip()
+                
+                if not content:
+                    return JsonResponse({'status': 'error', 'message': 'Message cannot be empty'}, status=400)
+                
+                message = Message.objects.create(
+                    conversation=conversation,
+                    sender=request.user,
+                    content=content,
+                    reply_to=reply_to_message
+                )
             
             return JsonResponse({
                 'status': 'success',
@@ -640,10 +705,20 @@ def send_message_http(request, conversation_id):
                     'id': message.id,
                     'content': message.content,
                     'sender_id': message.sender.id,
+                    'sender_name': message.sender.username,
+                    'media_file': message.media_file.url if message.media_file else None,
                     'created_at': message.created_at.isoformat(),
+                    'reply_to': {
+                        'id': message.reply_to.id,
+                        'content': message.reply_to.content,
+                        'sender_name': message.reply_to.sender.username,
+                        'media_file': message.reply_to.media_file.url if message.reply_to.media_file else None,
+                    } if message.reply_to else None,
                 }
             })
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
     
     return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=405)
@@ -695,7 +770,7 @@ def follow_user(request, username):
         )
 
 
-@api_view(['DELETE'])
+@api_view(['POST', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def unfollow_user(request, username):
     """Unfollow a user"""
@@ -908,10 +983,10 @@ def get_conversation_messages(request, conversation_id):
                 status=status.HTTP_403_FORBIDDEN
             )
         
-        # Get all messages
+        # Get all messages with reply_to relationship
         messages_list = Message.objects.filter(
             conversation=conversation
-        ).select_related('sender').order_by('created_at')
+        ).select_related('sender', 'reply_to__sender').order_by('created_at')
         
         # Return enhanced JSON format with sender name and is_own flag
         messages_data = [{
@@ -922,6 +997,13 @@ def get_conversation_messages(request, conversation_id):
             'is_own': msg.sender.id == request.user.id,
             'created_at': msg.created_at.strftime('%b %d, %I:%M %p'),
             'is_read': msg.is_read,
+            'media_file': msg.media_file.url if msg.media_file else None,
+            'reply_to': {
+                'id': msg.reply_to.id,
+                'content': msg.reply_to.content,
+                'sender_name': msg.reply_to.sender.username,
+                'media_file': msg.reply_to.media_file.url if msg.reply_to.media_file else None,
+            } if msg.reply_to else None,
         } for msg in messages_list]
         
         return Response({
@@ -1056,15 +1138,18 @@ def get_post_stats(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def search_suggestions(request):
-    """Get user search suggestions for autocomplete - search by username only"""
+    """Get user search suggestions for autocomplete - search by username only (exclude admins)"""
     query = request.GET.get('q', '').strip().lower()
     
     if len(query) < 1:
         return Response({'users': []})
     
     # Search users by username only (case-insensitive, starts with query)
+    # Exclude current user, staff admins, and superadmins
     users = User.objects.filter(
-        username__istartswith=query
+        username__istartswith=query,
+        is_staff=False,
+        is_superuser=False
     ).exclude(id=request.user.id).order_by('username')[:10]
     
     result = [{
