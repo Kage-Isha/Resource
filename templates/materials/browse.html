@@ -23,7 +23,7 @@
                     Location Required for Physical Books
                 </h3>
                 <p class="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
-                    To browse and request physical books, you need to set your location. Physical books are only available within a 5km radius.
+                    To browse and request physical books, you need to set your location. Physical books are only available within a 2.5km radius.
                 </p>
                 <div class="mt-4">
                     <a href="{% url 'accounts:location_edit' %}?next={{ request.path }}" class="inline-flex items-center px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-gray-600 text-sm font-medium rounded-lg transition duration-300">
@@ -226,12 +226,6 @@
                             <i class="fas fa-book-open"></i>
                             <span class="line-clamp-1">{{ material.course_name|default:material.course }}</span>
                         </div>
-                        {% if material.material_type == 'book' and material.distance_km != None %}
-                        <div class="flex items-center gap-2">
-                            <i class="fas fa-map-marker-alt"></i>
-                            <span>{{ material.distance_km|floatformat:1 }} km away</span>
-                        </div>
-                        {% endif %}
                     </div>
 
                     <!-- Donor Info -->

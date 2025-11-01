@@ -113,8 +113,11 @@
                         <a href="{% url 'core:chat' %}" class="{% if request.resolver_match.url_name == 'chat' or request.resolver_match.url_name == 'chat_conversation' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
                             <i class="fas fa-comments mr-1"></i> Chat
                         </a>
-                        <a href="{% url 'news:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                        <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
                             <i class="fas fa-newspaper mr-1"></i> News
+                        </a>
+                        <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-envelope mr-1"></i> Contact
                         </a>
                     {% else %}
                         <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
@@ -122,6 +125,12 @@
                         </a>
                         <a href="{% url 'core:about' %}" class="{% if 'about' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
                             About
+                        </a>
+                        <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-newspaper mr-1"></i> News
+                        </a>
+                        <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-envelope mr-1"></i> Contact
                         </a>
                     {% endif %}
                 </div>
@@ -243,7 +252,7 @@
                     <a href="{% url 'core:chat' %}" class="{% if request.resolver_match.url_name == 'chat' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
                         <i class="fas fa-comments mr-2"></i> Messages
                     </a>
-                    <a href="{% url 'news:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                    <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
                         <i class="fas fa-newspaper mr-2"></i> News
                     </a>
                     <a href="{% url 'materials:browse' %}" class="{% if 'materials' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
@@ -319,7 +328,7 @@
     <!-- Footer -->
     <footer class="bg-white border-t border-gray-200 mt-12">
         <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <div class="space-y-4">
                     <h3 class="text-sm font-semibold text-gray-400 tracking-wider uppercase">BIM Resource Share</h3>
                     <p class="text-base text-gray-500 dark:text-gray-300">
@@ -351,7 +360,6 @@
                         <li><a href="{% url 'materials:browse' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600">Browse Materials</a></li>
                         <li><a href="{% url 'core:about' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600">About Us</a></li>
                         <li><a href="{% url 'core:contact' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600">Contact</a></li>
-                        <li><a href="{% url 'core:faq' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600">FAQ</a></li>
                     </ul>
                 </div>
                 <div class="space-y-4">
@@ -359,23 +367,7 @@
                     <ul class="space-y-2">
                         <li><a href="{% url 'core:privacy' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600">Privacy Policy</a></li>
                         <li><a href="{% url 'core:terms' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600">Terms of Service</a></li>
-                        <li><a href="{% url 'core:faq' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600">FAQs</a></li>
                     </ul>
-                </div>
-                <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-gray-400 tracking-wider uppercase">Newsletter</h3>
-                    <p class="text-base text-gray-500 dark:text-gray-300">
-                        Subscribe to our newsletter for the latest updates and resources.
-                    </p>
-                    <form class="mt-4 sm:flex">
-                        <label for="email-address" class="sr-only">Email address</label>
-                        <input id="email-address" name="email" type="email" autocomplete="email" required class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-base text-gray-900 dark:bg-gray-700 dark:text-white focus:ring-primary-500 focus:border-primary-500" placeholder="Enter your email">
-                        <div class="mt-3 rounded-md shadow sm:mt-0 sm:ml-3 sm:flex-shrink-0">
-                            <button type="submit" class="w-full flex items-center justify-center px-4 py-2 border border-transparent text-base font-medium rounded-md text-gray-600 bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
-                                Subscribe
-                            </button>
-                        </div>
-                    </form>
                 </div>
             </div>
             <div class="mt-8 border-t border-gray-200 dark:border-gray-700 pt-8 md:flex md:items-center md:justify-between">

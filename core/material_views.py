@@ -63,10 +63,10 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
         
         # For books, filter by 5km radius
         if material_type == 'book' and user_lat and user_lon:
-            # Filter materials within 5km
+            # Filter materials within 2.5km
             materials_within_radius = []
             for material in queryset.filter(material_type='book'):
-                if material.is_within_radius(user_lat, user_lon, radius_km=5):
+                if material.is_within_radius(user_lat, user_lon, radius_km=2.5):
                     materials_within_radius.append(material.id)
             
             queryset = queryset.filter(
@@ -140,7 +140,7 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
         
         return Response({
             'distance_km': round(distance, 2) if distance else None,
-            'within_5km': material.is_within_radius(user_lat, user_lon, 5)
+            'within_2_5km': material.is_within_radius(user_lat, user_lon, 2.5)
         })
     
     @action(detail=False, methods=['get'])
@@ -279,11 +279,11 @@ def request_material(request, material_id):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # For books, check if within 5km (location already validated above)
+        # For books, check if within 2.5km (location already validated above)
         if material.material_type == 'book':
-            if not material.is_within_radius(user_lat, user_lon, 5):
+            if not material.is_within_radius(user_lat, user_lon, 2.5):
                 return Response(
-                    {'error': 'This book is not within 5km of your location'},
+                    {'error': 'This book is not within 2.5km of your location'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
         
@@ -889,7 +889,7 @@ def search_materials(request):
     if user_lat and user_lon:
         materials_within_radius = []
         for material in materials.filter(material_type='book'):
-            if material.is_within_radius(user_lat, user_lon, 5):
+            if material.is_within_radius(user_lat, user_lon, 2.5):
                 materials_within_radius.append(material.id)
         
         materials = materials.filter(

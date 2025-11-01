@@ -433,6 +433,110 @@ class Notification(models.Model):
             self.save(update_fields=['is_read'])
 
 
+class ContactMessage(models.Model):
+    """Model for contact form submissions"""
+    name = models.CharField(max_length=100)
+    email = models.EmailField()
+    subject = models.CharField(max_length=50, choices=[
+        ('feedback', 'Feedback'),
+        ('request', 'Request'),
+        ('support', 'Technical Support'),
+        ('other', 'Other'),
+    ])
+    message = models.TextField()
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='contact_messages',
+        help_text='User who submitted the message (if logged in)'
+    )
+    is_read = models.BooleanField(default=False)
+    is_replied = models.BooleanField(default=False)
+    admin_notes = models.TextField(blank=True, help_text='Internal notes for admins')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['-created_at']),
+            models.Index(fields=['is_read']),
+            models.Index(fields=['subject']),
+        ]
+    
+    def __str__(self):
+        return f"{self.name} - {self.subject} ({self.created_at.strftime('%Y-%m-%d')})"
+    
+    def mark_as_read(self):
+        """Mark message as read"""
+        if not self.is_read:
+            self.is_read = True
+            self.save(update_fields=['is_read'])
+    
+    def mark_as_replied(self):
+        """Mark message as replied"""
+        if not self.is_replied:
+            self.is_replied = True
+            self.save(update_fields=['is_replied'])
+
+
+class Testimonial(models.Model):
+    """Model for approved testimonials to display on About Us page"""
+    contact_message = models.OneToOneField(
+        ContactMessage,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='testimonial',
+        help_text='Original contact message (if created from contact form)'
+    )
+    name = models.CharField(max_length=100, help_text='Name to display')
+    title = models.CharField(max_length=100, blank=True, help_text='Title/Role (e.g., BIM Student, 5th Semester)')
+    message = models.TextField(help_text='Testimonial message')
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='testimonials',
+        help_text='User who gave the testimonial (if available)'
+    )
+    is_approved = models.BooleanField(default=False, help_text='Show on About Us page')
+    is_featured = models.BooleanField(default=False, help_text='Feature prominently')
+    display_order = models.IntegerField(default=0, help_text='Order to display (lower numbers first)')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_testimonials',
+        help_text='Admin who approved this testimonial'
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    
+    class Meta:
+        ordering = ['display_order', '-created_at']
+        indexes = [
+            models.Index(fields=['is_approved', 'display_order']),
+            models.Index(fields=['is_featured']),
+        ]
+    
+    def __str__(self):
+        return f"{self.name} - {self.message[:50]}..."
+    
+    def approve(self, admin_user=None):
+        """Approve testimonial for display"""
+        if not self.is_approved:
+            self.is_approved = True
+            self.approved_by = admin_user
+            self.approved_at = timezone.now()
+            self.save(update_fields=['is_approved', 'approved_by', 'approved_at'])
+
+
 # Import material models
 from .material_models import (
     StudyMaterial, MaterialRequest, MaterialDownload,

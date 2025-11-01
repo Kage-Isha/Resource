@@ -31,13 +31,46 @@ def home_view(request):
 
 
 def about_view(request):
-    """About page"""
-    return render(request, 'core/about.html')
+    """About page with testimonials"""
+    from .models import Testimonial
+    
+    # Get approved testimonials, featured first
+    testimonials = Testimonial.objects.filter(is_approved=True).order_by('-is_featured', 'display_order', '-created_at')[:6]
+    
+    return render(request, 'core/about.html', {
+        'testimonials': testimonials
+    })
 
 
 def contact_view(request):
     """Contact page"""
-    return render(request, 'core/contact.html')
+    from .forms import ContactForm
+    from .models import ContactMessage
+    
+    if request.method == 'POST':
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            # Save the contact message to database
+            contact_message = ContactMessage.objects.create(
+                name=form.cleaned_data['name'],
+                email=form.cleaned_data['email'],
+                subject=form.cleaned_data['subject'],
+                message=form.cleaned_data['message'],
+                user=request.user if request.user.is_authenticated else None
+            )
+            
+            messages.success(request, 'Thank you for contacting us! We will get back to you soon.')
+            return redirect('core:contact')
+    else:
+        # Pre-fill form with user data if authenticated
+        initial_data = {}
+        if request.user.is_authenticated:
+            initial_data['name'] = request.user.get_full_name() or request.user.username
+            initial_data['email'] = request.user.email
+        
+        form = ContactForm(initial=initial_data)
+    
+    return render(request, 'core/contact.html', {'form': form})
 
 
 def faq_view(request):

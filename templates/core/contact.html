@@ -3,108 +3,72 @@
 
 {% block title %}Contact Us - BIM Resource Share{% endblock %}
 
+{% block extra_css %}
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+{% endblock %}
+
 {% block content %}
 <!-- Page Header -->
-<div class="bg-primary-600 text-gray-600 py-12">
-    <div class="container mx-auto px-4">
-        <h1 class="text-4xl font-bold mb-2">Contact Us</h1>
-        <nav class="flex" aria-label="Breadcrumb">
-            <ol class="inline-flex items-center space-x-1 md:space-x-3">
-                <li class="inline-flex items-center">
-                    <a href="{% url 'core:home' %}" class="inline-flex items-center text-sm font-medium text-primary-100 hover:text-gray-600">
-                        <i class="fas fa-home mr-2"></i>
-                        Home
-                    </a>
-                </li>
-                <li aria-current="page">
-                    <div class="flex items-center">
-                        <i class="fas fa-chevron-right text-primary-200 mx-2"></i>
-                        <span class="ml-1 text-sm font-medium text-gray-600 md:ml-2">Contact Us</span>
-                    </div>
-                </li>
-            </ol>
-        </nav>
+<div class="bg-gradient-to-r from-primary-600 to-secondary-600 text-white py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center">
+            <h1 class="text-4xl md:text-5xl font-bold mb-4">Get In Touch</h1>
+            <p class="text-xl text-primary-100 max-w-2xl mx-auto">
+                We're here to help and answer any questions you might have
+            </p>
+        </div>
     </div>
 </div>
 
 <!-- Contact Section -->
-<section class="py-16">
-    <div class="container mx-auto px-4">
-        <div class="flex flex-col lg:flex-row gap-12">
-            <!-- Contact Information -->
-            <div class="lg:w-1/3">
-                <h2 class="text-3xl font-bold text-gray-900 dark:text-white mb-6">Get in Touch</h2>
-                <p class="text-lg text-gray-600 dark:text-gray-300 mb-8">
-                    Have questions or feedback? We'd love to hear from you. Fill out the form or reach out to us using the contact information below.
-                </p>
-                
-                <div class="space-y-6">
-                    <!-- Contact Info Item 1 -->
-                    <div class="flex items-start">
-                        <div class="flex-shrink-0 bg-primary-100 dark:bg-primary-900 rounded-lg p-3">
-                            <i class="fas fa-map-marker-alt text-primary-600 dark:text-primary-400 text-xl"></i>
-                        </div>
-                        <div class="ml-4">
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Our Location</h3>
-                            <p class="text-gray-600 dark:text-gray-300">Kathmandu, Nepal</p>
-                        </div>
-                    </div>
-                    
-                    <!-- Contact Info Item 2 -->
-                    <div class="flex items-start">
-                        <div class="flex-shrink-0 bg-primary-100 dark:bg-primary-900 rounded-lg p-3">
-                            <i class="fas fa-envelope text-primary-600 dark:text-primary-400 text-xl"></i>
-                        </div>
-                        <div class="ml-4">
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Email Us</h3>
-                            <a href="mailto:info@bimresourceshare.com" class="text-primary-600 dark:text-primary-400 hover:underline">
-                                info@bimresourceshare.com
-                            </a>
-                        </div>
-                    </div>
-                    
-                    <!-- Contact Info Item 3 -->
-                    <div class="flex items-start">
-                        <div class="flex-shrink-0 bg-primary-100 dark:bg-primary-900 rounded-lg p-3">
-                            <i class="fas fa-phone-alt text-primary-600 dark:text-primary-400 text-xl"></i>
-                        </div>
-                        <div class="ml-4">
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Call Us</h3>
-                            <a href="tel:+9771234567890" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
-                                +977 1234567890
-                            </a>
-                        </div>
-                    </div>
-                    
-                    <!-- Social Media -->
-                    <div class="pt-4">
-                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-3">Follow Us</h3>
-                        <div class="flex space-x-4">
-                            <a href="#" class="text-gray-500 hover:text-primary-600 dark:hover:text-primary-400">
-                                <i class="fab fa-facebook-f text-2xl"></i>
-                                <span class="sr-only">Facebook</span>
-                            </a>
-                            <a href="#" class="text-gray-500 hover:text-primary-600 dark:hover:text-primary-400">
-                                <i class="fab fa-twitter text-2xl"></i>
-                                <span class="sr-only">Twitter</span>
-                            </a>
-                            <a href="#" class="text-gray-500 hover:text-primary-600 dark:hover:text-primary-400">
-                                <i class="fab fa-instagram text-2xl"></i>
-                                <span class="sr-only">Instagram</span>
-                            </a>
-                            <a href="#" class="text-gray-500 hover:text-primary-600 dark:hover:text-primary-400">
-                                <i class="fab fa-linkedin-in text-2xl"></i>
-                                <span class="sr-only">LinkedIn</span>
-                            </a>
-                        </div>
-                    </div>
+<section class="py-16 bg-gray-50 dark:bg-gray-900">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+            <!-- Quick Contact Cards -->
+            <!-- Location Card -->
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow duration-300">
+                <div class="flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl mb-4 mx-auto">
+                    <i class="fas fa-map-marker-alt text-white text-2xl"></i>
                 </div>
+                <h3 class="text-xl font-bold text-gray-900 dark:text-white text-center mb-2">Visit Us</h3>
+                <p class="text-gray-600 dark:text-gray-300 text-center">
+                    Kathmandu, Nepal<br>
+                    <span class="text-sm">Open Mon-Fri, 9AM-5PM</span>
+                </p>
             </div>
             
-            <!-- Contact Form -->
-            <div class="lg:w-2/3">
-                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 md:p-8">
-                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Send us a Message</h2>
+            <!-- Email Card -->
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow duration-300">
+                <div class="flex items-center justify-center w-16 h-16 bg-gradient-to-br from-secondary-500 to-secondary-600 rounded-xl mb-4 mx-auto">
+                    <i class="fas fa-envelope text-white text-2xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 dark:text-white text-center mb-2">Email Us</h3>
+                <a href="mailto:info@bimresourceshare.com" class="text-primary-600 dark:text-primary-400 hover:underline text-center block">
+                    info@bimresourceshare.com
+                </a>
+                <p class="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">We'll respond within 24 hours</p>
+            </div>
+            
+            <!-- Phone Card -->
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow duration-300">
+                <div class="flex items-center justify-center w-16 h-16 bg-gradient-to-br from-green-500 to-green-600 rounded-xl mb-4 mx-auto">
+                    <i class="fas fa-phone-alt text-white text-2xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 dark:text-white text-center mb-2">Call Us</h3>
+                <a href="tel:+9771234567890" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400 text-center block font-medium">
+                    +977 1234567890
+                </a>
+                <p class="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">Mon-Fri, 9AM-5PM NPT</p>
+            </div>
+        </div>
+        
+        <!-- Contact Form -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 md:p-12">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">Send us a Message</h2>
+                <p class="text-gray-600 dark:text-gray-400">Fill out the form below and we'll get back to you as soon as possible</p>
+            </div>
                     
                     <form method="post" class="space-y-6">
                         {% csrf_token %}
@@ -175,29 +139,53 @@
                         </div>
                         
                         <!-- Submit Button -->
-                        <div class="pt-2">
-                            <button type="submit" class="w-full md:w-auto bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-3 px-8 rounded-lg transition duration-300 flex items-center justify-center">
+                        <div class="pt-4">
+                            <button type="submit" class="w-full bg-gradient-to-r from-primary-600 to-secondary-600 hover:from-primary-700 hover:to-secondary-700 text-gray-600 font-semibold py-4 px-8 rounded-xl transition duration-300 flex items-center justify-center shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
                                 <i class="far fa-paper-plane mr-2"></i>
                                 Send Message
                             </button>
                         </div>
                     </form>
+                    
+                    <!-- Social Media -->
+                    <div class="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700">
+                        <p class="text-center text-gray-600 dark:text-gray-400 mb-4">Or connect with us on social media</p>
+                        <div class="flex justify-center space-x-4">
+                            <a href="#" class="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-primary-600 hover:text-white transition-all duration-300 transform hover:scale-110">
+                                <i class="fab fa-facebook-f text-lg"></i>
+                            </a>
+                            <a href="#" class="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-primary-600 hover:text-white transition-all duration-300 transform hover:scale-110">
+                                <i class="fab fa-twitter text-lg"></i>
+                            </a>
+                            <a href="#" class="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-primary-600 hover:text-white transition-all duration-300 transform hover:scale-110">
+                                <i class="fab fa-instagram text-lg"></i>
+                            </a>
+                            <a href="#" class="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-primary-600 hover:text-white transition-all duration-300 transform hover:scale-110">
+                                <i class="fab fa-linkedin-in text-lg"></i>
+                            </a>
+                        </div>
+                    </div>
                 </div>
-            </div>
         </div>
     </div>
 </section>
 
 <!-- Map Section -->
-<div class="bg-gray-100 dark:bg-gray-800 py-12">
-    <div class="container mx-auto px-4">
-        <div class="bg-white dark:bg-gray-700 rounded-xl overflow-hidden shadow-lg">
+<div class="bg-white dark:bg-gray-900 py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-8">
+            <h2 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">Find Us Here</h2>
+            <p class="text-gray-600 dark:text-gray-400">Located in the heart of Kathmandu</p>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden shadow-xl">
             <div class="h-96 w-full" id="map">
                 <!-- Map will be loaded here by JavaScript -->
-                <div class="h-full w-full bg-gray-200 dark:bg-gray-600 flex items-center justify-center">
+                <div class="h-full w-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center">
                     <div class="text-center">
-                        <i class="fas fa-map-marker-alt text-4xl text-gray-400 mb-2"></i>
-                        <p class="text-gray-500 dark:text-gray-300">Loading map...</p>
+                        <div class="animate-pulse">
+                            <i class="fas fa-map-marker-alt text-5xl text-primary-500 mb-3"></i>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 font-medium">Loading map...</p>
                     </div>
                 </div>
             </div>
@@ -205,223 +193,49 @@
     </div>
 </div>
 
-<!-- FAQ Teaser -->
-<section class="py-16">
-    <div class="container mx-auto px-4 text-center">
-        <h2 class="text-3xl font-bold text-gray-900 dark:text-white mb-4">Frequently Asked Questions</h2>
-        <p class="text-lg text-gray-600 dark:text-gray-300 max-w-3xl mx-auto mb-8">
-            Check out our FAQ section for answers to common questions about using our platform.
-        </p>
-        <a href="{% url 'core:faq' %}" class="inline-flex items-center text-primary-600 dark:text-primary-400 hover:underline font-medium">
-            Visit FAQ Page
-            <i class="fas fa-arrow-right ml-2"></i>
-        </a>
-    </div>
-</section>
 {% endblock %}
 
 {% block extra_js %}
-<!-- Load Google Maps API -->
-<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&libraries=places"></script>
-
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Initialize Google Map
+        
+        // Initialize map
         function initMap() {
             // Default location (Kathmandu, Nepal)
-            const kathmandu = { lat: 27.7172, lng: 85.3240 };
+            const kathmandu = [27.7172, 85.3240];
+            
+            // Clear the loading placeholder
+            const mapContainer = document.getElementById('map');
+            mapContainer.innerHTML = '';
             
             // Create a map centered at the default location
-            const map = new google.maps.Map(document.getElementById('map'), {
-                zoom: 14,
-                center: kathmandu,
-                styles: [
-                    {
-                        "featureType": "all",
-                        "elementType": "geometry.fill",
-                        "stylers": [
-                            {
-                                "weight": "2.00"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "all",
-                        "elementType": "geometry.stroke",
-                        "stylers": [
-                            {
-                                "color": "#9c9c9c"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "all",
-                        "elementType": "labels.text",
-                        "stylers": [
-                            {
-                                "visibility": "on"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "landscape",
-                        "elementType": "all",
-                        "stylers": [
-                            {
-                                "color": "#f2f2f2"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "landscape",
-                        "elementType": "geometry.fill",
-                        "stylers": [
-                            {
-                                "color": "#ffffff"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "landscape.man_made",
-                        "elementType": "geometry.fill",
-                        "stylers": [
-                            {
-                                "color": "#ffffff"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "poi",
-                        "elementType": "all",
-                        "stylers": [
-                            {
-                                "visibility": "off"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "road",
-                        "elementType": "all",
-                        "stylers": [
-                            {
-                                "saturation": -100
-                            },
-                            {
-                                "lightness": 45
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "road",
-                        "elementType": "geometry.fill",
-                        "stylers": [
-                            {
-                                "color": "#eeeeee"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "road",
-                        "elementType": "labels.text.fill",
-                        "stylers": [
-                            {
-                                "color": "#7b7b7b"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "road",
-                        "elementType": "labels.text.stroke",
-                        "stylers": [
-                            {
-                                "color": "#ffffff"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "road.highway",
-                        "elementType": "all",
-                        "stylers": [
-                            {
-                                "visibility": "simplified"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "road.arterial",
-                        "elementType": "labels.icon",
-                        "stylers": [
-                            {
-                                "visibility": "off"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "transit",
-                        "elementType": "all",
-                        "stylers": [
-                            {
-                                "visibility": "off"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "water",
-                        "elementType": "all",
-                        "stylers": [
-                            {
-                                "color": "#46bcec"
-                            },
-                            {
-                                "visibility": "on"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "water",
-                        "elementType": "geometry.fill",
-                        "stylers": [
-                            {
-                                "color": "#c8d7d4"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "water",
-                        "elementType": "labels.text.fill",
-                        "stylers": [
-                            {
-                                "color": "#070707"
-                            }
-                        ]
-                    },
-                    {
-                        "featureType": "water",
-                        "elementType": "labels.text.stroke",
-                        "stylers": [
-                            {
-                                "color": "#ffffff"
-                            }
-                        ]
-                    }
-                ]
+            const map = L.map('map').setView(kathmandu, 14);
+            
+            // Add OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19
+            }).addTo(map);
+            
+            // Create a custom icon using Font Awesome
+            const customIcon = L.divIcon({
+                html: '<i class="fas fa-map-marker-alt text-4xl text-primary-600" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);"></i>',
+                className: 'custom-marker',
+                iconSize: [30, 42],
+                iconAnchor: [15, 42],
+                popupAnchor: [0, -42]
             });
             
             // Add a marker at the default location
-            new google.maps.Marker({
-                position: kathmandu,
-                map: map,
-                title: 'BIM Resource Share',
-                icon: {
-                    url: '{% static "images/map-marker.png" %}',
-                    scaledSize: new google.maps.Size(40, 40),
-                    origin: new google.maps.Point(0, 0),
-                    anchor: new google.maps.Point(20, 40)
-                }
-            });
+            const marker = L.marker(kathmandu, { icon: customIcon }).addTo(map);
+            
+            // Add a popup to the marker
+            marker.bindPopup('<div class="text-center"><strong class="text-lg">BIM Resource Share</strong><br><span class="text-sm text-gray-600">Kathmandu, Nepal</span></div>');
         }
         
-        // Initialize the map when the page loads
+        // Call initMap to initialize the map
         initMap();
         
         // Add smooth scrolling for anchor links

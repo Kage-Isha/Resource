@@ -74,7 +74,7 @@ def browse_materials_view(request):
                         print(f"DEBUG BROWSE: User location: ({lat}, {lon})")
                         print(f"DEBUG BROWSE: Calculated distance: {distance:.2f} km")
                         print(f"="*60)
-                        if material.is_within_radius(lat, lon, 5, use_real_world=True):
+                        if material.is_within_radius(lat, lon, 1.9, use_real_world=True):
                             # Add distance for display
                             material.distance_km = distance
                             filtered_materials.append(material)

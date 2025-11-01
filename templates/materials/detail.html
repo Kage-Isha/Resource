@@ -49,12 +49,6 @@
                     <span>{{ material.subject }}</span>
                 </div>
                 {% endif %}
-                {% if material.material_type == 'book' and material.distance_km != None %}
-                <div class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                    <i class="fas fa-map-marker-alt text-primary-600"></i>
-                    <span>{{ material.distance_km|floatformat:1 }} km away</span>
-                </div>
-                {% endif %}
             </div>
 
             <!-- Description -->

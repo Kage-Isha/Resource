@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from core.models import ContactMessage, Testimonial
 
 User = get_user_model()
 
@@ -219,3 +220,36 @@ class AdminUpdateSerializer(serializers.ModelSerializer):
         fields = [
             'first_name', 'last_name', 'phone_number', 'is_active'
         ]
+
+
+class ContactMessageSerializer(serializers.ModelSerializer):
+    """Serializer for contact messages"""
+    user_username = serializers.CharField(source='user.username', read_only=True, allow_null=True)
+    user_email = serializers.CharField(source='user.email', read_only=True, allow_null=True)
+    user_type = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = ContactMessage
+        fields = [
+            'id', 'name', 'email', 'subject', 'message', 'user', 
+            'user_username', 'user_email', 'user_type',
+            'is_read', 'is_replied', 'admin_notes', 
+            'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at', 'user']
+    
+    def get_user_type(self, obj):
+        return 'Registered' if obj.user else 'Guest'
+
+
+class TestimonialSerializer(serializers.ModelSerializer):
+    """Serializer for testimonials"""
+    
+    class Meta:
+        model = Testimonial
+        fields = [
+            'id', 'name', 'title', 'message', 'user', 'contact_message',
+            'is_approved', 'is_featured', 'display_order',
+            'created_at', 'updated_at', 'approved_by', 'approved_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at', 'approved_by', 'approved_at']

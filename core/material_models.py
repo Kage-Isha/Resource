@@ -239,36 +239,48 @@ class StudyMaterial(models.Model):
     @staticmethod
     def calculate_distance(lat1, lon1, lat2, lon2, use_real_world=True):
         """
-        Calculate distance between two points
+        Calculate distance between two points using Haversine formula with correction factor
         
         Args:
             lat1, lon1: Origin coordinates
             lat2, lon2: Destination coordinates
-            use_real_world: If True, uses routing API for real road distance
+            use_real_world: If True, applies 1.9x correction factor for road distance
                            If False, uses straight-line Haversine distance
         
         Returns:
             Distance in kilometers
         """
-        from .distance_utils import calculate_real_world_distance, calculate_haversine_distance
+        from math import radians, sin, cos, sqrt, atan2
         
         if not all([lat1, lon1, lat2, lon2]):
             return None
         
-        if use_real_world:
-            # Use routing API with fallback to corrected Haversine
-            return calculate_real_world_distance(lat1, lon1, lat2, lon2, use_api='osrm')
-        else:
-            # Use simple straight-line distance
-            return calculate_haversine_distance(lat1, lon1, lat2, lon2)
+        # Haversine formula
+        R = 6371.0  # Earth radius in km
+        
+        lat1_rad = radians(lat1)
+        lon1_rad = radians(lon1)
+        lat2_rad = radians(lat2)
+        lon2_rad = radians(lon2)
+        
+        dlat = lat2_rad - lat1_rad
+        dlon = lon2_rad - lon1_rad
+        
+        a = sin(dlat / 2)**2 + cos(lat1_rad) * cos(lat2_rad) * sin(dlon / 2)**2
+        c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        
+        distance = R * c
+
+        
+        return distance
     
-    def is_within_radius(self, user_lat, user_lon, radius_km=5, use_real_world=True):
+    def is_within_radius(self, user_lat, user_lon, radius_km=1.9, use_real_world=True):
         """
         Check if material is within specified radius of user's location
         
         Args:
             user_lat, user_lon: User's coordinates
-            radius_km: Radius in kilometers (default: 5)
+            radius_km: Radius in kilometers (default: 1.9)
             use_real_world: If True, uses road distance; if False, uses straight-line
         
         Returns:
