@@ -77,6 +77,9 @@
     <!-- HTMX for AJAX -->
     <script src="https://unpkg.com/htmx.org@1.9.2"></script>
     
+    <!-- html2canvas for screenshot capture -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    
     <!-- Password Toggle Script -->
     <script src="{% static 'js/password-toggle.js' %}" defer></script>
     
@@ -600,5 +603,10 @@
         {% endif %}
         
     </script>
+    
+    <!-- Report Modal (Global) -->
+    {% if user.is_authenticated %}
+    {% include 'core/partials/report_modal.html' %}
+    {% endif %}
 </body>
 </html>

@@ -58,12 +58,17 @@ def login(request):
     # Generate JWT tokens
     refresh = RefreshToken.for_user(user)
     
+    # Also generate DRF Token for admin panel compatibility
+    from rest_framework.authtoken.models import Token
+    token, created = Token.objects.get_or_create(user=user)
+    
     return Response({
         'user': UserSerializer(user).data,
         'tokens': {
             'refresh': str(refresh),
             'access': str(refresh.access_token),
-        }
+        },
+        'token': token.key  # DRF Token for admin panel
     })
 
 

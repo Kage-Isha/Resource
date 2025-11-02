@@ -96,10 +96,26 @@ class AdminUserViewSet(viewsets.ModelViewSet):
     def toggle_ban(self, request, pk=None):
         """Toggle user ban status (banned users cannot login)"""
         user = self.get_object()
-        user.is_active = not user.is_active
-        user.save()
+        
+        if user.is_banned:
+            # Unban user
+            user.unban(admin_user=request.user)
+            message = f'User {user.username} has been unbanned.'
+        else:
+            # Manual ban
+            user.is_banned = True
+            user.is_active = False
+            user.banned_at = timezone.now()
+            user.ban_count += 1
+            user.ban_reason = request.data.get('reason', 'Manually banned by admin')
+            user.save()
+            message = f'User {user.username} has been banned.'
+        
         serializer = self.get_serializer(user)
-        return Response(serializer.data)
+        return Response({
+            'user': serializer.data,
+            'message': message
+        })
     
     @action(detail=False, methods=['get'])
     def statistics(self, request):

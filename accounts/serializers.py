@@ -103,7 +103,7 @@ class UserListSerializer(serializers.ModelSerializer):
     
     def get_materials_count(self, obj):
         try:
-            return obj.materials.count()
+            return obj.donated_materials.count()
         except:
             return 0
     
@@ -142,7 +142,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
     
     def get_materials_count(self, obj):
         try:
-            return obj.materials.count()
+            return obj.donated_materials.count()
         except:
             return 0
     

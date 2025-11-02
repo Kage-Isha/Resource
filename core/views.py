@@ -132,9 +132,13 @@ def explore_view(request):
     
     posts = Post.objects.select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
     
-    # Add is_liked attribute to each post
+    # Add is_liked and is_following attributes to each post
     for post in posts:
         post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
+        post.is_following = UserFollowing.objects.filter(
+            user=request.user, 
+            following_user=post.author
+        ).exists()
     
     # Get unread notifications count
     unread_notifications_count = Notification.objects.filter(recipient=request.user, is_read=False).count()
@@ -406,6 +410,15 @@ def follow_user_view(request, username):
         # Create notification for the followed user (only for follows, not messages)
         if created:
             from .models import Notification
+            # Delete any existing unread follow notifications from this user to prevent duplicates
+            Notification.objects.filter(
+                recipient=user_to_follow,
+                sender=request.user,
+                notification_type='follow',
+                is_read=False
+            ).delete()
+            
+            # Create new notification
             Notification.objects.create(
                 recipient=user_to_follow,
                 sender=request.user,
@@ -460,13 +473,40 @@ def unfollow_user_view(request, username):
 
 @login_required
 def notifications_view(request):
-    """View all notifications for the current user"""
-    notifications = Notification.objects.filter(
+    """View all notifications for the current user with pagination"""
+    page = int(request.GET.get('page', 1))
+    per_page = 6
+    
+    all_notifications = Notification.objects.filter(
         recipient=request.user
-    ).select_related('sender', 'post', 'comment').order_by('-created_at')[:50]
+    ).select_related('sender', 'post', 'comment').order_by('-created_at')
+    
+    # Deduplicate follow notifications - keep only the most recent from each sender
+    seen_follows = set()
+    notifications = []
+    
+    for notification in all_notifications:
+        if notification.notification_type == 'follow' and notification.sender:
+            # Create a unique key for this follow notification
+            follow_key = (notification.sender.id, notification.notification_type)
+            
+            if follow_key not in seen_follows:
+                seen_follows.add(follow_key)
+                notifications.append(notification)
+        else:
+            # Include all non-follow notifications
+            notifications.append(notification)
+    
+    # Calculate pagination
+    total_notifications = len(notifications)
+    start_index = (page - 1) * per_page
+    end_index = start_index + per_page
+    paginated_notifications = notifications[start_index:end_index]
+    
+    has_more = end_index < total_notifications
     
     # Check if user is following back the sender for follow notifications
-    for notification in notifications:
+    for notification in paginated_notifications:
         if notification.notification_type == 'follow' and notification.sender:
             notification.is_following_back = UserFollowing.objects.filter(
                 user=request.user,
@@ -476,7 +516,24 @@ def notifications_view(request):
     # Mark all as read when viewing
     Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
     
-    return render(request, 'core/notifications.html', {'notifications': notifications})
+    # AJAX request for load more
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        from django.template.loader import render_to_string
+        html = render_to_string('core/partials/notification_items.html', {
+            'notifications': paginated_notifications,
+            'request': request
+        })
+        return JsonResponse({
+            'html': html,
+            'has_more': has_more,
+            'next_page': page + 1
+        })
+    
+    return render(request, 'core/notifications.html', {
+        'notifications': paginated_notifications,
+        'has_more': has_more,
+        'current_page': page
+    })
 
 
 @login_required
@@ -564,9 +621,19 @@ def chat_view(request):
         if conv.id not in material_request_conversation_ids:
             conversations.append(conv)
     
-    # Add other_participant to each conversation
+    # Add other_participant to each conversation and decrypt last message
+    # Also filter out conversations with non-mutual followers
+    valid_conversations = []
     for conv in conversations:
         conv.other_participant = conv.participants.exclude(id=request.user.id).first()
+        # Only show conversations with mutual followers
+        if conv.other_participant and UserFollowing.are_mutual_followers(request.user, conv.other_participant):
+            # Decrypt last message content for display
+            if conv.last_message:
+                conv.last_message.decrypted_content = conv.last_message.get_content()
+            valid_conversations.append(conv)
+    
+    conversations = valid_conversations
     
     # Get mutual followers (users who follow each other)
     # Users that the current user follows
@@ -624,6 +691,12 @@ def chat_conversation_view(request, conversation_id):
         messages.error(request, 'You do not have access to this conversation')
         return redirect('core:chat')
     
+    # Check if users are still mutual followers
+    other_participant = conversation.participants.exclude(id=request.user.id).first()
+    if other_participant and not UserFollowing.are_mutual_followers(request.user, other_participant):
+        messages.error(request, 'You can only chat with mutual followers')
+        return redirect('core:chat')
+    
     # Get all conversations excluding material request chats
     material_request_conversation_ids = MaterialRequest.objects.filter(
         conversation__isnull=False
@@ -633,9 +706,15 @@ def chat_conversation_view(request, conversation_id):
         participants=request.user
     ).exclude(id__in=material_request_conversation_ids).prefetch_related('participants', 'last_message').order_by('-updated_at')
     
-    # Add other_participant to each conversation
+    # Add other_participant to each conversation and filter out non-mutual followers
+    valid_conversations = []
     for conv in conversations:
         conv.other_participant = conv.participants.exclude(id=request.user.id).first()
+        # Only show conversations with mutual followers
+        if conv.other_participant and UserFollowing.are_mutual_followers(request.user, conv.other_participant):
+            valid_conversations.append(conv)
+    
+    conversations = valid_conversations
     
     # Get mutual followers for sidebar
     following_ids = UserFollowing.objects.filter(user=request.user).values_list('following_user_id', flat=True)

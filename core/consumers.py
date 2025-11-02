@@ -105,9 +105,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if message:
             # Prepare message data with enhanced fields for UI
             from datetime import datetime
+            # Decrypt message content for transmission
+            decrypted_content = message.get_content()
+            
             message_data = {
                 'id': message.id,
-                'content': message.content,
+                'content': decrypted_content,  # Send decrypted content to client
                 'sender_id': message.sender.id,
                 'sender_name': message.sender.username,
                 'sender_username': message.sender.username,  # Keep for backward compatibility
@@ -117,7 +120,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 'media_file': message.media_file.url if message.media_file else None,
                 'reply_to': {
                     'id': message.reply_to.id,
-                    'content': message.reply_to.content,
+                    'content': message.reply_to.get_content(),  # Decrypt reply content
                     'sender_name': message.reply_to.sender.username,
                     'media_file': message.reply_to.media_file.url if message.reply_to.media_file else None,
                 } if message.reply_to else None,

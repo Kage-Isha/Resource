@@ -310,7 +310,7 @@ class Message(models.Model):
     """Model for individual messages in a conversation"""
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name='messages')
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_messages')
-    content = models.TextField()
+    content = models.TextField(help_text='Encrypted message content using AES-256-GCM')
     created_at = models.DateTimeField(auto_now_add=True)
     is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
@@ -349,8 +349,31 @@ class Message(models.Model):
     def __str__(self):
         return f"Message from {self.sender.username} at {self.created_at}"
     
+    def set_content(self, plaintext: str):
+        """Encrypt and set message content"""
+        from .encryption import encrypt_message
+        self.content = encrypt_message(plaintext)
+    
+    def get_content(self) -> str:
+        """Decrypt and get message content"""
+        from .encryption import decrypt_message
+        return decrypt_message(self.content)
+    
     def save(self, *args, **kwargs):
         try:
+            # Encrypt content before saving if it's not already encrypted
+            # Check if content looks like base64 (encrypted)
+            if self.content and not kwargs.get('skip_encryption', False):
+                try:
+                    import base64
+                    base64.b64decode(self.content)
+                    # Already encrypted, don't re-encrypt
+                except:
+                    # Not encrypted, encrypt it
+                    from .encryption import encrypt_message
+                    self.content = encrypt_message(self.content)
+            
+            kwargs.pop('skip_encryption', None)
             super().save(*args, **kwargs)
             # Update conversation's last_message and updated_at
             self.conversation.last_message = self
@@ -393,6 +416,8 @@ class Notification(models.Model):
         ('request_approved', 'Request Approved'),
         ('request_rejected', 'Request Rejected'),
         ('request_completed', 'Request Completed'),
+        ('report_verified', 'Report Verified'),
+        ('report_rejected', 'Report Rejected'),
     ]
     
     recipient = models.ForeignKey(
@@ -542,3 +567,6 @@ from .material_models import (
     StudyMaterial, MaterialRequest, MaterialDownload,
     MATERIAL_TYPE_CHOICES, SEMESTER_CHOICES, REQUEST_STATUS_CHOICES
 )
+
+# Import report models
+from .report_models import Report, ReportStatistics

@@ -1,5 +1,7 @@
 from django.contrib import admin
+from django.utils.html import format_html
 from .models import Post, Like, Comment, UserFollowing, Conversation, Message, MessageReadReceipt, Notification, ContactMessage, Testimonial
+from .report_models import Report, ReportStatistics
 
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
@@ -194,3 +196,196 @@ class TestimonialAdmin(admin.ModelAdmin):
         queryset.update(is_featured=True)
         self.message_user(request, f'{queryset.count()} testimonials marked as featured.')
     feature_testimonials.short_description = 'Mark as featured'
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = (
+        'id', 'reporter_link', 'reported_user_link', 'report_type', 
+        'reason', 'status_badge', 'screenshot_preview', 'created_at'
+    )
+    list_filter = ('status', 'report_type', 'reason', 'created_at')
+    search_fields = (
+        'reporter__username', 'reported_user__username', 
+        'description', 'reported_message_text'
+    )
+    readonly_fields = (
+        'reporter', 'reported_user', 'content_type', 'object_id',
+        'created_at', 'updated_at', 'screenshot_display'
+    )
+    
+    fieldsets = (
+        ('Report Information', {
+            'fields': (
+                'reporter', 'reported_user', 'report_type', 'reason',
+                'description', 'screenshot', 'screenshot_display'
+            )
+        }),
+        ('Reported Content', {
+            'fields': ('content_type', 'object_id', 'reported_message_text')
+        }),
+        ('Status & Review', {
+            'fields': (
+                'status', 'reviewed_by', 'reviewed_at',
+                'admin_notes', 'action_taken'
+            )
+        }),
+        ('Timestamps', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',)
+        }),
+    )
+    
+    actions = ['verify_reports', 'reject_reports', 'mark_under_review', 'delete_reported_posts']
+    
+    def reporter_link(self, obj):
+        return format_html(
+            '<a href="/admin/accounts/customuser/{}/change/">{}</a>',
+            obj.reporter.id, obj.reporter.username
+        )
+    reporter_link.short_description = 'Reporter'
+    
+    def reported_user_link(self, obj):
+        return format_html(
+            '<a href="/admin/accounts/customuser/{}/change/">{}</a> (Reports: {})',
+            obj.reported_user.id, obj.reported_user.username, obj.reported_user.report_count
+        )
+    reported_user_link.short_description = 'Reported User'
+    
+    def status_badge(self, obj):
+        colors = {
+            'pending': '#ffc107',
+            'under_review': '#17a2b8',
+            'verified': '#dc3545',
+            'rejected': '#6c757d',
+            'resolved': '#28a745',
+        }
+        color = colors.get(obj.status, '#6c757d')
+        return format_html(
+            '<span style="background-color: {}; color: white; padding: 3px 10px; border-radius: 3px;">{}</span>',
+            color, obj.get_status_display()
+        )
+    status_badge.short_description = 'Status'
+    
+    def screenshot_preview(self, obj):
+        if obj.screenshot:
+            return format_html(
+                '<a href="{}" target="_blank">View Screenshot</a>',
+                obj.screenshot.url
+            )
+        return '-'
+    screenshot_preview.short_description = 'Screenshot'
+    
+    def screenshot_display(self, obj):
+        if obj.screenshot:
+            return format_html(
+                '<img src="{}" style="max-width: 500px; max-height: 400px;" />',
+                obj.screenshot.url
+            )
+        return 'No screenshot'
+    screenshot_display.short_description = 'Screenshot Preview'
+    
+    def verify_reports(self, request, queryset):
+        """Verify selected reports, increment report counts, and delete reported content."""
+        verified_count = 0
+        posts_deleted = 0
+        messages_deleted = 0
+        
+        for report in queryset:
+            if report.verify(admin_user=request.user, action_taken='Verified by admin'):
+                verified_count += 1
+                if report.report_type == 'post':
+                    posts_deleted += 1
+                elif report.report_type == 'message':
+                    messages_deleted += 1
+        
+        message = f'{verified_count} report(s) verified. Reported users\' report counts have been incremented.'
+        if posts_deleted > 0:
+            message += f' {posts_deleted} reported post(s) have been automatically deleted.'
+        if messages_deleted > 0:
+            message += f' {messages_deleted} reported message(s) have been automatically deleted.'
+        
+        self.message_user(request, message)
+    verify_reports.short_description = 'Verify selected reports'
+    
+    def reject_reports(self, request, queryset):
+        """Reject selected reports."""
+        rejected_count = 0
+        for report in queryset:
+            if report.reject(admin_user=request.user, admin_notes='No violation found'):
+                rejected_count += 1
+        
+        self.message_user(request, f'{rejected_count} report(s) rejected.')
+    reject_reports.short_description = 'Reject selected reports'
+    
+    def mark_under_review(self, request, queryset):
+        """Mark selected reports as under review."""
+        updated_count = 0
+        for report in queryset:
+            if report.mark_under_review(admin_user=request.user):
+                updated_count += 1
+        
+        self.message_user(request, f'{updated_count} report(s) marked as under review.')
+    mark_under_review.short_description = 'Mark as under review'
+    
+    def delete_reported_posts(self, request, queryset):
+        """Delete reported content (posts/messages) from selected reports."""
+        deleted_count = 0
+        already_deleted = 0
+        profile_reports = 0
+        
+        for report in queryset:
+            if report.report_type == 'profile':
+                profile_reports += 1
+                continue
+                
+            if report.delete_reported_content():
+                deleted_count += 1
+            else:
+                already_deleted += 1
+        
+        message = f'{deleted_count} reported item(s) deleted successfully.'
+        if already_deleted > 0:
+            message += f' {already_deleted} item(s) were already deleted.'
+        if profile_reports > 0:
+            message += f' {profile_reports} profile report(s) skipped (cannot delete profiles).'
+        
+        self.message_user(request, message)
+    delete_reported_posts.short_description = 'Delete reported content (posts/messages)'
+
+
+@admin.register(ReportStatistics)
+class ReportStatisticsAdmin(admin.ModelAdmin):
+    list_display = (
+        'user_link', 'total_reports_received', 'verified_reports_received',
+        'total_reports_made', 'false_reports_made', 'accuracy_rate',
+        'is_flagged', 'last_reported_at'
+    )
+    list_filter = ('last_reported_at', 'last_report_made_at')
+    search_fields = ('user__username', 'user__email')
+    readonly_fields = (
+        'user', 'total_reports_received', 'verified_reports_received',
+        'total_reports_made', 'false_reports_made', 'last_reported_at',
+        'last_report_made_at', 'updated_at'
+    )
+    
+    def user_link(self, obj):
+        return format_html(
+            '<a href="/admin/accounts/customuser/{}/change/">{}</a>',
+            obj.user.id, obj.user.username
+        )
+    user_link.short_description = 'User'
+    
+    def accuracy_rate(self, obj):
+        rate = obj.report_accuracy_rate
+        color = '#28a745' if rate >= 80 else '#ffc107' if rate >= 50 else '#dc3545'
+        return format_html(
+            '<span style="color: {}; font-weight: bold;">{:.1f}%</span>',
+            color, rate
+        )
+    accuracy_rate.short_description = 'Report Accuracy'
+    
+    def is_flagged(self, obj):
+        return obj.is_flagged_user
+    is_flagged.boolean = True
+    is_flagged.short_description = 'Flagged User'

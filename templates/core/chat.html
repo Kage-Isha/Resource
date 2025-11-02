@@ -134,9 +134,16 @@
                                             <p class="text-sm break-words">{{ message.content }}</p>
                                         {% endif %}
                                     </div>
-                                    <button onclick="replyToMessage({{ message.id }}, '{{ message.sender.username }}', '{{ message.content|escapejs }}'{% if message.media_file %}, '{{ message.media_file.url }}'{% endif %})" class="absolute {% if message.sender == user %}left-0 -translate-x-full{% else %}right-0 translate-x-full{% endif %} top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full">
-                                        <i class="fas fa-reply text-gray-500 text-xs"></i>
-                                    </button>
+                                    <div class="absolute {% if message.sender == user %}left-0 -translate-x-full{% else %}right-0 translate-x-full{% endif %} top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex {% if message.sender == user %}flex-row-reverse{% else %}flex-row{% endif %} gap-1">
+                                        <button onclick="replyToMessage({{ message.id }}, '{{ message.sender.username }}', '{{ message.content|escapejs }}'{% if message.media_file %}, '{{ message.media_file.url }}'{% endif %})" class="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full" title="Reply">
+                                            <i class="fas fa-reply text-gray-500 text-xs"></i>
+                                        </button>
+                                        {% if message.sender != user %}
+                                        <button onclick="openReportModal('message', {{ message.id }}, '{{ message.sender.username }}')" class="p-1.5 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-full" title="Report message">
+                                            <i class="fas fa-flag text-red-500 text-xs"></i>
+                                        </button>
+                                        {% endif %}
+                                    </div>
                                 </div>
                             </div>
                             {% endfor %}
@@ -385,6 +392,14 @@
         
         const senderName = message.sender_name || message.sender?.username || '';
         const replyBtnPosition = isOwnMessage ? 'left-0 -translate-x-full' : 'right-0 translate-x-full';
+        const btnFlexDirection = isOwnMessage ? 'flex-row-reverse' : 'flex-row';
+        
+        // Build report button HTML (only for messages from others)
+        const reportButtonHtml = !isOwnMessage ? `
+            <button onclick="openReportModal('message', ${message.id}, '${escapeHtml(senderName)}')" class="p-1.5 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-full" title="Report message">
+                <i class="fas fa-flag text-red-500 text-xs"></i>
+            </button>
+        ` : '';
         
         messageDiv.innerHTML = `
             ${!isOwnMessage ? '<div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 text-xs font-semibold flex-shrink-0">{{ selected_conversation.other_participant.get_initials }}</div>' : ''}
@@ -393,9 +408,12 @@
                     ${replyContext}
                     ${messageContent}
                 </div>
-                <button onclick="replyToMessage(${message.id}, '${escapeHtml(senderName)}', '${escapeHtml(message.content || '')}', ${message.media_file ? `'${message.media_file}'` : 'null'})" class="absolute ${replyBtnPosition} top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full">
-                    <i class="fas fa-reply text-gray-500 text-xs"></i>
-                </button>
+                <div class="absolute ${replyBtnPosition} top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex ${btnFlexDirection} gap-1">
+                    <button onclick="replyToMessage(${message.id}, '${escapeHtml(senderName)}', '${escapeHtml(message.content || '')}', ${message.media_file ? `'${message.media_file}'` : 'null'})" class="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full" title="Reply">
+                        <i class="fas fa-reply text-gray-500 text-xs"></i>
+                    </button>
+                    ${reportButtonHtml}
+                </div>
             </div>
         `;
         messagesList.appendChild(messageDiv);
@@ -626,4 +644,11 @@
     });
 </script>
 {% endif %}
+
+<!-- Include Report Modal -->
+{% include 'core/partials/report_modal.html' %}
+
+<!-- Include html2canvas for screenshot capture -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
 {% endblock %}

@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from . import views
 from . import material_views
 from . import redis_views
+from . import report_views
 
 app_name = 'core'
 
@@ -11,6 +12,13 @@ router = DefaultRouter()
 router.register(r'posts', views.PostViewSet, basename='post')
 router.register(r'comments', views.CommentViewSet, basename='comment')
 router.register(r'materials', material_views.StudyMaterialViewSet, basename='material')
+router.register(r'reports', report_views.ReportViewSet, basename='report')
+router.register(r'report-statistics', report_views.UserReportStatisticsViewSet, basename='report-statistics')
+
+# Admin API Router
+from . import admin_report_views
+admin_router = DefaultRouter()
+admin_router.register(r'admin/reports', admin_report_views.AdminReportViewSet, basename='admin-report')
 
 urlpatterns = [
     # Template-based pages
@@ -54,6 +62,7 @@ urlpatterns = [
     
     # DRF Router - comes after specific paths
     path('api/', include(router.urls)),
+    path('api/', include(admin_router.urls)),
     
     # Follow system endpoints - username patterns come last
     path('api/users/<str:username>/follow/', views.follow_user, name='api_follow_user'),
