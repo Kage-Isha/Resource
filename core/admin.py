@@ -52,7 +52,11 @@ class MessageAdmin(admin.ModelAdmin):
     search_fields = ('sender__username', 'content')
     
     def content_preview(self, obj):
-        return obj.content[:50]
+        try:
+            decrypted = obj.get_content()
+            return decrypted[:50] if decrypted else 'No content'
+        except:
+            return '[Encrypted]'
     content_preview.short_description = 'Content'
 
 @admin.register(MessageReadReceipt)

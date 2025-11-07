@@ -23,9 +23,9 @@ class EmailBackend(ModelBackend):
             return None
             
         try:
-            # Try to fetch the user by searching for email or username
+            # Try to fetch the user by searching for email or username (case-sensitive)
             user = UserModel.objects.get(
-                Q(email__iexact=lookup_field) | Q(username__iexact=lookup_field)
+                Q(email__exact=lookup_field) | Q(username__exact=lookup_field)
             )
         except UserModel.DoesNotExist:
             # Run the default password hasher once to reduce the timing
@@ -35,7 +35,7 @@ class EmailBackend(ModelBackend):
         except UserModel.MultipleObjectsReturned:
             # If multiple users exist, return the first one
             user = UserModel.objects.filter(
-                Q(email__iexact=lookup_field) | Q(username__iexact=lookup_field)
+                Q(email__exact=lookup_field) | Q(username__exact=lookup_field)
             ).first()
             
         if user and user.check_password(password) and self.user_can_authenticate(user):

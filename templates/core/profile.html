@@ -19,13 +19,13 @@
             {% endif %}
 
             <!-- Profile Info -->
-            <div class="flex-1 text-center md:text-left">
+            <div class="flex-1 text-center md:text-left" data-testid="profile-header">
                 <div class="flex items-center justify-center md:justify-start gap-4 mb-2">
                     <h1 class="text-3xl font-bold text-gray-900 dark:text-white">{{ profile_user.username }}</h1>
                     
                     <!-- Flagged User Badge -->
                     {% if profile_user.report_count >= 3 %}
-                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400" title="This user has {{ profile_user.report_count }} verified reports">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400" title="This user has {{ profile_user.report_count }} verified reports" data-testid="flagged-badge">
                         <i class="fas fa-exclamation-triangle mr-1"></i>
                         Flagged
                     </span>
@@ -36,14 +36,15 @@
                         id="follow-btn"
                         data-username="{{ profile_user.username }}"
                         data-following="{{ is_following|yesno:'true,false' }}"
-                        class="follow-btn {% if is_following %}bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300{% else %}bg-primary-600 text-gray-600{% endif %} px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-all duration-200 disabled:opacity-50">
+                        class="follow-btn {% if is_following %}bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300{% else %}bg-primary-600 text-white{% endif %} px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-all duration-200 disabled:opacity-50">
                         <span class="btn-text">{% if is_following %}Following{% else %}Follow{% endif %}</span>
                     </button>
                     
                     <!-- Report Profile Button -->
                     <button onclick="openReportModal('profile', null, '{{ profile_user.username }}')" 
                             class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-all"
-                            title="Report this profile">
+                            title="Report this profile"
+                            data-testid="report-profile-button">
                         <i class="fas fa-flag text-gray-500 dark:text-gray-400"></i>
                     </button>
                     {% endif %}
@@ -86,7 +87,7 @@
                     </div>
                     {% if profile_user.report_count > 0 %}
                     <div class="text-center">
-                        <p class="text-2xl font-bold text-red-600 dark:text-red-400">{{ profile_user.report_count }}</p>
+                        <p class="text-2xl font-bold text-red-600 dark:text-red-400" data-testid="report-count">{{ profile_user.report_count }}</p>
                         <p class="text-sm text-gray-600 dark:text-gray-400">Reports</p>
                     </div>
                     {% endif %}
@@ -95,11 +96,6 @@
                 <!-- Action Buttons (only for own profile) -->
                 {% if user == profile_user %}
                 <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700 flex flex-wrap gap-3 justify-center md:justify-start">
-                    <a href="{% url 'accounts:profile_edit' %}" 
-                       class="inline-flex items-center px-4 py-2 border-2 border-primary-500 dark:border-primary-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30">
-                        <i class="fas fa-edit mr-2"></i>
-                        Edit Profile
-                    </a>
                     <a href="{% url 'accounts:location_edit' %}" 
                        class="inline-flex items-center px-4 py-2 border-2 border-gray-400 dark:border-gray-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
                         <i class="fas fa-map-marker-alt mr-2"></i>
@@ -178,7 +174,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         btnText.textContent = 'Following';
                     } else {
                         followBtn.dataset.following = 'false';
-                        followBtn.className = 'follow-btn bg-primary-600 text-gray-600 px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-all duration-200 disabled:opacity-50';
+                        followBtn.className = 'follow-btn bg-primary-600 text-white px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-all duration-200 disabled:opacity-50';
                         btnText.textContent = 'Follow';
                     }
                     

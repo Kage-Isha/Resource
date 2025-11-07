@@ -1,7 +1,7 @@
 {% load static %}
 
 <!-- Report Modal -->
-<div id="reportModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4">
+<div id="reportModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4" data-testid="report-modal">
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
         <!-- Modal Header -->
         <div class="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4 flex items-center justify-between">
@@ -37,7 +37,8 @@
                     Reason for Report <span class="text-red-500">*</span>
                 </label>
                 <select name="reason" id="reportReason" required 
-                        class="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                        class="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                        data-testid="report-reason">
                     <option value="">Select a reason...</option>
                     <option value="spam">🚫 Spam or Misleading</option>
                     <option value="harassment">😠 Harassment or Bullying</option>
@@ -58,7 +59,8 @@
                 </label>
                 <textarea name="description" id="reportDescription" required rows="4"
                           placeholder="Please provide details about why you're reporting this content..."
-                          class="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"></textarea>
+                          class="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                          data-testid="report-description"></textarea>
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Minimum 10 characters</p>
             </div>
 
@@ -94,7 +96,7 @@
                 <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
                     <i class="fas fa-info-circle"></i> Screenshot was automatically captured when you opened this form
                 </p>
-                <input type="hidden" name="screenshot" id="reportScreenshot" required>
+                <input type="hidden" name="screenshot" id="reportScreenshot" required data-testid="report-screenshot">
             </div>
 
             <!-- Submit Button -->
@@ -104,7 +106,8 @@
                     Cancel
                 </button>
                 <button type="submit" id="submitReportBtn"
-                        class="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2">
+                        class="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+                        data-testid="submit-report">
                     <i class="fas fa-flag"></i>
                     <span>Submit Report</span>
                 </button>
@@ -202,9 +205,13 @@ function closeReportModal() {
     document.getElementById('reportForm').reset();
     document.getElementById('messageTextContainer').classList.add('hidden');
     
-    // Clear screenshot
+    // Clear screenshot and revoke object URL to prevent memory leak
+    const screenshotImg = document.getElementById('screenshotImage');
+    if (screenshotImg.src && screenshotImg.src.startsWith('blob:')) {
+        URL.revokeObjectURL(screenshotImg.src);
+    }
     capturedScreenshot = null;
-    document.getElementById('screenshotImage').src = '';
+    screenshotImg.src = '';
     
     currentReportType = null;
     currentItemId = null;
@@ -225,6 +232,21 @@ document.getElementById('reportForm').addEventListener('submit', async function(
         return;
     }
     
+    // Validate CSRF token
+    var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    if (!csrfToken) {
+        alert('Security token missing. Please refresh the page and try again.');
+        return;
+    }
+    
+    // Validate screenshot
+    if (!capturedScreenshot) {
+        alert('Screenshot is required. Please try again.');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+        return;
+    }
+    
     // Disable submit button
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
@@ -232,12 +254,6 @@ document.getElementById('reportForm').addEventListener('submit', async function(
     try {
         const formData = new FormData();
         const reportType = document.getElementById('reportType').value;
-        
-        // Validate screenshot
-        if (!capturedScreenshot) {
-            alert('Screenshot is required. Please try again.');
-            return;
-        }
         
         formData.append('report_type', reportType);
         formData.append('reason', document.getElementById('reportReason').value);
@@ -260,10 +276,17 @@ document.getElementById('reportForm').addEventListener('submit', async function(
         const response = await fetch('/api/reports/', {
             method: 'POST',
             headers: {
-                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'X-CSRFToken': csrfToken,
             },
+            credentials: 'include',  // Required for session authentication
             body: formData
         });
+        
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+            throw new Error('Server returned non-JSON response. You may need to log in again.');
+        }
         
         const data = await response.json();
         
@@ -272,13 +295,21 @@ document.getElementById('reportForm').addEventListener('submit', async function(
             alert('✅ Report submitted successfully! Our team will review it shortly.');
             closeReportModal();
         } else {
-            // Show error message
+            // Show error message with details from backend
             const errorMsg = data.message || 'Failed to submit report. Please try again.';
             alert('❌ ' + errorMsg);
         }
     } catch (error) {
         console.error('Error submitting report:', error);
-        alert('❌ An error occurred. Please try again.');
+        // Show more detailed error message
+        let errorMsg = error.message || 'An error occurred. Please check your connection and try again.';
+        
+        // Check if it's an authentication issue
+        if (errorMsg.includes('non-JSON') || errorMsg.includes('DOCTYPE')) {
+            errorMsg = 'Authentication error. Please refresh the page and log in again.';
+        }
+        
+        alert('❌ ' + errorMsg);
     } finally {
         // Re-enable submit button
         submitBtn.disabled = false;

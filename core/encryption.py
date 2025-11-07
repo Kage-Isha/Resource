@@ -89,9 +89,19 @@ class MessageEncryption:
         if not encrypted_text:
             return encrypted_text
         
+        # Check if it looks like plaintext (short, common words, no base64 padding)
+        if len(encrypted_text) < 20 and not encrypted_text.endswith('='):
+            # Likely plaintext, return as-is
+            return encrypted_text
+        
         try:
-            # Decode from base64
+            # Try to decode from base64
             encrypted_data = base64.b64decode(encrypted_text.encode('utf-8'))
+            
+            # Check if data is long enough to contain nonce + ciphertext
+            if len(encrypted_data) < 13:  # At least 12 bytes nonce + 1 byte data
+                # Not properly encrypted, return as-is (legacy plaintext)
+                return encrypted_text
             
             # Extract nonce (first 12 bytes) and ciphertext
             nonce = encrypted_data[:12]
@@ -107,8 +117,8 @@ class MessageEncryption:
             return plaintext.decode('utf-8')
             
         except Exception as e:
-            print(f"Decryption error: {e}")
-            # Return original text if decryption fails (for backward compatibility)
+            # If decryption fails, it's likely plaintext
+            # Return original text for backward compatibility
             return encrypted_text
 
 

@@ -29,7 +29,7 @@ class CustomUserManager(BaseUserManager):
 
 class CustomUser(AbstractUser):
     """Custom user model that supports using email instead of username"""
-    email = models.EmailField(_('email address'), unique=True)
+    email = models.EmailField(_('email address'), unique=True, db_collation='C')
     username = models.CharField(max_length=30, unique=True)
     
     # User profile fields

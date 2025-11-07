@@ -16,7 +16,10 @@ from core.models import ContactMessage, Testimonial
 class IsAdminUser(permissions.BasePermission):
     """Custom permission to only allow admin users (staff or superadmin)"""
     def has_permission(self, request, view):
-        return request.user and (request.user.is_staff or request.user.is_superuser)
+        if not request.user or not request.user.is_authenticated:
+            return False
+        # Check if user is staff or superuser
+        return request.user.is_staff or request.user.is_superuser
 
 
 class IsSuperAdminUser(permissions.BasePermission):
@@ -239,8 +242,8 @@ class ContactMessageViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
     
     def get_queryset(self):
-        # Exclude messages that have been converted to testimonials
-        queryset = ContactMessage.objects.filter(testimonial__isnull=True)
+        # Get all contact messages
+        queryset = ContactMessage.objects.all()
         
         # Search functionality
         search = self.request.query_params.get('search', None)
@@ -290,6 +293,48 @@ class ContactMessageViewSet(viewsets.ModelViewSet):
         message.is_replied = not message.is_replied
         message.save()
         return Response(self.get_serializer(message).data)
+    
+    @action(detail=True, methods=['post'])
+    def send_reply(self, request, pk=None):
+        """Send a reply to the contact message and create notification"""
+        from django.utils import timezone
+        from core.models import Notification
+        
+        message = self.get_object()
+        reply_text = request.data.get('reply', '')
+        
+        if not reply_text:
+            return Response(
+                {'error': 'Reply message is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Only send reply to registered users
+        if not message.user:
+            return Response(
+                {'error': 'Cannot send reply to guest users (no user account)'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Save reply
+        message.admin_reply = reply_text
+        message.replied_by = request.user
+        message.replied_at = timezone.now()
+        message.is_replied = True
+        message.save()
+        
+        # Create notification for the user
+        Notification.objects.create(
+            recipient=message.user,
+            sender=request.user,
+            notification_type='message',
+            message=f'Admin replied to your {message.get_subject_display()} message: {reply_text}'
+        )
+        
+        return Response({
+            'message': 'Reply sent successfully',
+            'data': self.get_serializer(message).data
+        })
     
     @action(detail=True, methods=['post'])
     def create_testimonial(self, request, pk=None):

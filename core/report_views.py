@@ -1,14 +1,30 @@
-from rest_framework import viewsets, status, permissions
+from rest_framework import viewsets, status, permissions, serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Avg
 from django.utils import timezone
+from django.conf import settings
+from datetime import timedelta
+import logging
+
 from .report_models import Report, ReportStatistics
-from .report_serializers import (
-    ReportSerializer, ReportDetailSerializer,
-    ReportActionSerializer, ReportStatisticsSerializer
-)
+from .report_serializers import ReportSerializer, ReportDetailSerializer, ReportStatisticsSerializer
+from .rate_limiting import rate_limit, RATE_LIMITS
+
+logger = logging.getLogger(__name__)
+
+# Simple audit logger class
+class AuditLogger:
+    @staticmethod
+    def log_report_created(report_id, reporter_id, reported_user_id, report_type):
+        logger.info(f"Report created: ID={report_id}, Reporter={reporter_id}, Reported={reported_user_id}, Type={report_type}")
+    
+    @staticmethod
+    def log_report_action(report_id, admin_id, action, notes=''):
+        logger.info(f"Report action: ID={report_id}, Admin={admin_id}, Action={action}, Notes={notes}")
+
+audit_logger = AuditLogger()
 
 
 class IsAdminOrReadOnly(permissions.BasePermission):
@@ -46,7 +62,7 @@ class ReportViewSet(viewsets.ModelViewSet):
     - POST /api/reports/{id}/take-action/ - Admin action on report (verify/reject/etc.)
     """
     
-    permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+    permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
         """
@@ -84,17 +100,67 @@ class ReportViewSet(viewsets.ModelViewSet):
             return ReportDetailSerializer
         return ReportSerializer
     
+    @rate_limit(
+        max_requests=RATE_LIMITS['create_report']['max_requests'],
+        time_window=RATE_LIMITS['create_report']['time_window'],
+        action='create_report'
+    )
     def create(self, request, *args, **kwargs):
-        """Create a new report."""
-        serializer = self.get_serializer(data=request.data, context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        report = serializer.save()
+        """Create a new report with rate limiting"""
+        # Check authentication
+        if not request.user.is_authenticated:
+            return Response({
+                'success': False,
+                'message': 'Authentication required. Please log in to submit a report.'
+            }, status=status.HTTP_401_UNAUTHORIZED)
         
-        return Response({
-            'success': True,
-            'message': 'Report submitted successfully. Our team will review it shortly.',
-            'report': ReportSerializer(report, context={'request': request}).data
-        }, status=status.HTTP_201_CREATED)
+        try:
+            # Log incoming data for debugging
+            logger.debug(f"Report submission data: {request.data.keys()}")
+            logger.debug(f"Files: {request.FILES.keys()}")
+            
+            serializer = self.get_serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            report = serializer.save(reporter=request.user)
+            
+            # Log report creation
+            audit_logger.log_report_created(
+                report_id=report.id,
+                reporter_id=request.user.id,
+                reported_user_id=report.reported_user.id,
+                report_type=report.report_type
+            )
+            
+            return Response({
+                'success': True,
+                'message': 'Report submitted successfully. Our team will review it shortly.',
+                'report': ReportDetailSerializer(report, context={'request': request}).data
+            }, status=status.HTTP_201_CREATED)
+        except serializers.ValidationError as e:
+            # Handle validation errors with specific messages
+            logger.warning(f"Validation error creating report: {str(e.detail)}")
+            error_message = str(e.detail) if hasattr(e, 'detail') else str(e)
+            # Clean up error message formatting
+            if isinstance(e.detail, dict):
+                error_message = '; '.join([f"{k}: {v[0] if isinstance(v, list) else v}" for k, v in e.detail.items()])
+            return Response({
+                'success': False,
+                'message': error_message
+            }, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            # Log unexpected errors with full traceback
+            import traceback
+            logger.error(f"Unexpected error creating report: {str(e)}")
+            logger.error(f"Traceback: {traceback.format_exc()}")
+            
+            # Return more detailed error in development
+            error_detail = str(e) if settings.DEBUG else 'An error occurred while submitting the report.'
+            
+            return Response({
+                'success': False,
+                'message': error_detail,
+                'error_type': type(e).__name__
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     
     def list(self, request, *args, **kwargs):
         """List reports with pagination."""
@@ -191,12 +257,6 @@ class ReportViewSet(viewsets.ModelViewSet):
             message = 'Report resolved successfully.'
         
         if success:
-            # Update reported user's statistics if verified
-            if action_type == 'verify':
-                reported_stats, _ = ReportStatistics.objects.get_or_create(user=report.reported_user)
-                reported_stats.verified_reports_received += 1
-                reported_stats.save()
-            
             return Response({
                 'success': True,
                 'message': message,
@@ -231,7 +291,6 @@ class ReportViewSet(viewsets.ModelViewSet):
         ).order_by('-count')
         
         # Most reported users
-        from django.db.models import Count
         most_reported_users = Report.objects.values(
             'reported_user__username',
             'reported_user__id',
@@ -297,19 +356,18 @@ class ReportViewSet(viewsets.ModelViewSet):
 class UserReportStatisticsViewSet(viewsets.ReadOnlyModelViewSet):
     """
     ViewSet for viewing user report statistics.
+    Users can only view their own statistics.
     """
-    
-    permission_classes = [IsAuthenticated]
+    queryset = ReportStatistics.objects.all()
     serializer_class = ReportStatisticsSerializer
+    permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        """Return statistics for all users (admins) or just the current user."""
+        """Return statistics for the current user."""
         user = self.request.user
-        
         if user.is_staff or user.is_superuser:
             return ReportStatistics.objects.all().select_related('user')
-        else:
-            return ReportStatistics.objects.filter(user=user)
+        return ReportStatistics.objects.filter(user=user)
     
     @action(detail=False, methods=['get'])
     def me(self, request):

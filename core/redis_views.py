@@ -31,26 +31,29 @@ def online_users(request):
     user = request.user
     
     # Get mutual followers
-    following = UserFollowing.objects.filter(follower=user).values_list('following_id', flat=True)
-    followers = UserFollowing.objects.filter(following=user).values_list('follower_id', flat=True)
-    mutual_followers = list(set(following) & set(followers))
+    following_ids = UserFollowing.objects.filter(user=user).values_list('following_user_id', flat=True)
+    mutual_followers = User.objects.filter(
+        id__in=following_ids,
+        following__following_user=user
+    ).values_list('id', flat=True)
+    
+    # Get all conversation participants
+    conversations = Conversation.objects.filter(participants=user)
+    participant_ids = set()
+    for conv in conversations:
+        other_participant = conv.participants.exclude(id=user.id).first()
+        if other_participant:
+            participant_ids.add(other_participant.id)
+    
+    # Combine all user IDs to check
+    all_user_ids = list(set(mutual_followers) | participant_ids)
     
     # Check which ones are online
-    online_user_ids = redis_client.get_online_users(mutual_followers)
-    
-    # Get user details
-    online_users_data = []
-    if online_user_ids:
-        online_users = User.objects.filter(id__in=online_user_ids)
-        online_users_data = [{
-            'id': user.id,
-            'username': user.username,
-            'email': user.email,
-        } for user in online_users]
+    online_user_ids = redis_client.get_online_users(all_user_ids)
     
     return Response({
-        'online_users': online_users_data,
-        'count': len(online_users_data),
+        'online_users': online_user_ids,
+        'count': len(online_user_ids),
         'redis_connected': redis_client.is_connected()
     })
 
@@ -205,6 +208,37 @@ def heartbeat(request):
     
     return Response({
         'status': 'online',
-        'message': 'Heartbeat received',
-        'user_id': user.id
+        'timestamp': timezone.now().isoformat()
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def online_status(request):
+    """Get online status for all mutual followers and conversation participants"""
+    from .models import UserFollowing, Conversation
+    
+    # Get all mutual followers
+    following_ids = UserFollowing.objects.filter(user=request.user).values_list('following_user_id', flat=True)
+    mutual_followers = User.objects.filter(
+        id__in=following_ids,
+        following__following_user=request.user
+    ).values_list('id', flat=True)
+    
+    # Get all conversation participants
+    conversations = Conversation.objects.filter(participants=request.user)
+    participant_ids = set()
+    for conv in conversations:
+        other_participant = conv.participants.exclude(id=request.user.id).first()
+        if other_participant:
+            participant_ids.add(other_participant.id)
+    
+    # Combine all user IDs to check
+    all_user_ids = list(set(mutual_followers) | participant_ids)
+    
+    # Check which users are online
+    online_users = redis_client.get_online_users(all_user_ids)
+    
+    return Response({
+        'online_users': online_users
     })

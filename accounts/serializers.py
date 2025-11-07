@@ -227,16 +227,18 @@ class ContactMessageSerializer(serializers.ModelSerializer):
     user_username = serializers.CharField(source='user.username', read_only=True, allow_null=True)
     user_email = serializers.CharField(source='user.email', read_only=True, allow_null=True)
     user_type = serializers.SerializerMethodField()
+    replied_by_username = serializers.CharField(source='replied_by.username', read_only=True, allow_null=True)
     
     class Meta:
         model = ContactMessage
         fields = [
             'id', 'name', 'email', 'subject', 'message', 'user', 
             'user_username', 'user_email', 'user_type',
-            'is_read', 'is_replied', 'admin_notes', 
+            'is_read', 'is_replied', 'admin_notes', 'admin_reply',
+            'replied_by', 'replied_by_username', 'replied_at',
             'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'user']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'user', 'replied_by', 'replied_at']
     
     def get_user_type(self, obj):
         return 'Registered' if obj.user else 'Guest'

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}My Requests - BIM Resource Share{% endblock %}
+{% block title %}My Requests - BIM Knowledge{% endblock %}
 
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-8">
@@ -60,9 +60,9 @@
 
                 <!-- Inline Temporary Chat for Approved Requests -->
                 {% if request.status == 'approved' and request.chat_active and request.conversation %}
-                    {% include 'materials/request_chat.html' with request_id=request.id conversation_id=request.conversation.id other_user=request.material.donor.username is_requester=True request_status=request.status %}
+                    {% include 'materials/request_chat.html' with request_id=request.id conversation_id=request.conversation.id other_user=request.material.donor.username is_requester=True request_status=request.status auth_token=auth_token %}
                 {% elif request.status == 'completed' and request.chat_active and request.conversation %}
-                    {% include 'materials/request_chat.html' with request_id=request.id conversation_id=request.conversation.id other_user=request.material.donor.username is_requester=True request_status=request.status %}
+                    {% include 'materials/request_chat.html' with request_id=request.id conversation_id=request.conversation.id other_user=request.material.donor.username is_requester=True request_status=request.status auth_token=auth_token %}
                 {% elif request.status == 'received' %}
                 <div class="mt-4 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
                     <p class="text-sm text-green-700 dark:text-green-300">

@@ -13,18 +13,26 @@ class ChatConsumer(AsyncWebsocketConsumer):
     
     async def connect(self):
         """Handle WebSocket connection"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         self.conversation_id = self.scope['url_route']['kwargs']['conversation_id']
         self.room_group_name = f'chat_{self.conversation_id}'
         self.user = self.scope['user']
         
+        logger.info(f"ChatConsumer.connect() - User: {self.user}, Authenticated: {self.user.is_authenticated}")
+        
         # Check if user is authenticated
         if not self.user.is_authenticated:
+            logger.warning("User not authenticated, closing connection")
             await self.close()
             return
         
         # Check if user can access this conversation
         can_access = await self.can_user_access_conversation()
+        logger.info(f"User can access conversation {self.conversation_id}: {can_access}")
         if not can_access:
+            logger.warning(f"User {self.user.username} cannot access conversation {self.conversation_id}")
             await self.close()
             return
         
@@ -42,17 +50,45 @@ class ChatConsumer(AsyncWebsocketConsumer):
         # Update conversation activity
         redis_client.update_conversation_activity(self.conversation_id)
         
+        # Get other participant and check if they're online
+        other_participant = await self.get_other_participant()
+        is_other_online = False
+        if other_participant:
+            is_other_online = redis_client.is_user_online(other_participant.id)
+        
         # Send connection success message with cached messages
         cached_messages = redis_client.get_cached_messages(self.conversation_id)
         await self.send(text_data=json.dumps({
             'type': 'connection_established',
             'message': 'Connected to chat',
             'cached_messages': cached_messages,
-            'redis_connected': redis_client.is_connected()
+            'redis_connected': redis_client.is_connected(),
+            'other_user_online': is_other_online
         }))
+        
+        # Broadcast to room that this user is now online
+        await self.channel_layer.group_send(
+            self.room_group_name,
+            {
+                'type': 'user_status',
+                'user_id': self.user.id,
+                'status': 'online'
+            }
+        )
     
     async def disconnect(self, close_code):
         """Handle WebSocket disconnection"""
+        # Broadcast that user is offline
+        if hasattr(self, 'room_group_name') and hasattr(self, 'user'):
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    'type': 'user_status',
+                    'user_id': self.user.id,
+                    'status': 'offline'
+                }
+            )
+        
         # Leave room group
         if hasattr(self, 'room_group_name'):
             await self.channel_layer.group_discard(
@@ -85,14 +121,17 @@ class ChatConsumer(AsyncWebsocketConsumer):
     
     async def handle_chat_message(self, data):
         """Handle incoming chat message"""
+        from django.conf import settings
+        
         content = data.get('message', '').strip()
         reply_to_id = data.get('reply_to_id') or data.get('reply_to')
         
         if not content:
             return
         
-        # Check rate limit
-        if not redis_client.check_rate_limit(self.user.id, 'send_message', limit=30, window_seconds=60):
+        # Check rate limit (from settings)
+        rate_limit = getattr(settings, 'CHAT_RATE_LIMIT', 30)
+        if not redis_client.check_rate_limit(self.user.id, 'send_message', limit=rate_limit, window_seconds=60):
             await self.send(text_data=json.dumps({
                 'type': 'error',
                 'message': 'Rate limit exceeded. Please slow down.'
@@ -204,6 +243,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
             'user_id': event['user_id'],
         }))
     
+    async def user_status(self, event):
+        """Send user online/offline status to WebSocket"""
+        # Don't send status to the user themselves
+        if event['user_id'] != self.user.id:
+            await self.send(text_data=json.dumps({
+                'type': 'user_status',
+                'user_id': event['user_id'],
+                'status': event['status'],
+            }))
+    
     # Database operations
     @database_sync_to_async
     def can_user_access_conversation(self):
@@ -217,6 +266,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def save_message(self, content, reply_to_id=None):
         """Save message to database"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
             conversation = Conversation.objects.get(id=self.conversation_id)
             
@@ -226,7 +278,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 try:
                     reply_to_message = Message.objects.get(id=reply_to_id, conversation=conversation)
                 except Message.DoesNotExist:
-                    pass
+                    logger.warning(f"Reply message {reply_to_id} not found")
             
             message = Message.objects.create(
                 conversation=conversation,
@@ -235,19 +287,36 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 reply_to=reply_to_message
             )
             return message
+        except Conversation.DoesNotExist:
+            logger.error(f"Conversation {self.conversation_id} not found")
+            return None
         except Exception as e:
-            print(f"Error saving message: {e}")
+            logger.error(f"Error saving message: {e}", exc_info=True)
             return None
     
     @database_sync_to_async
     def mark_message_as_read(self, message_id):
         """Mark message as read"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
             message = Message.objects.get(id=message_id)
             if message.sender != self.user:
                 message.mark_as_read()
         except Message.DoesNotExist:
-            pass
+            logger.warning(f"Message {message_id} not found for read receipt")
+        except Exception as e:
+            logger.error(f"Error marking message as read: {e}", exc_info=True)
+    
+    @database_sync_to_async
+    def get_other_participant(self):
+        """Get the other participant in the conversation"""
+        try:
+            conversation = Conversation.objects.get(id=self.conversation_id)
+            return conversation.participants.exclude(id=self.user.id).first()
+        except Conversation.DoesNotExist:
+            return None
 
 
 class NotificationConsumer(AsyncWebsocketConsumer):

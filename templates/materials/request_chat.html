@@ -24,21 +24,25 @@
         <!-- Scroll to Bottom Button -->
         <button id="scroll-btn-{{ request_id }}" 
                 onclick="scrollToBottom({{ request_id }})"
-                class="hidden absolute bottom-4 right-4 w-10 h-10 bg-primary-600 hover:bg-primary-700 text-gray-600 rounded-full shadow-lg flex items-center justify-center transition-all duration-300 z-10">
-            <i class="fas fa-chevron-down"></i>
+                class="hidden absolute bottom-4 right-4 w-10 h-10 bg-primary-600 hover:bg-primary-700 text-white rounded-full shadow-lg transition-all duration-300 z-10">
+            <div class="flex items-center justify-center w-full h-full">
+                <i class="fas fa-chevron-down"></i>
+            </div>
         </button>
         
         <!-- Message Counter & Expand/Collapse Button -->
-        <div id="message-controls-{{ request_id }}" class="hidden border-t border-gray-200 dark:border-gray-700 px-4 py-2 flex items-center justify-between bg-gray-50 dark:bg-gray-750">
-            <span class="text-xs text-gray-600 dark:text-gray-400">
-                <i class="fas fa-comment-dots"></i>
-                <span id="message-count-{{ request_id }}">0</span> messages
-            </span>
-            <button onclick="toggleChatExpansion({{ request_id }})" 
-                    class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400 font-medium flex items-center gap-1">
-                <span id="expand-text-{{ request_id }}">Show All</span>
-                <i id="expand-icon-{{ request_id }}" class="fas fa-chevron-down"></i>
-            </button>
+        <div id="message-controls-{{ request_id }}" class="hidden border-t border-gray-200 dark:border-gray-700 px-4 py-2 bg-gray-50 dark:bg-gray-750">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-gray-600 dark:text-gray-400">
+                    <i class="fas fa-comment-dots"></i>
+                    <span id="message-count-{{ request_id }}">0</span> messages
+                </span>
+                <button onclick="toggleChatExpansion({{ request_id }})" 
+                        class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400 font-medium flex items-center gap-1">
+                    <span id="expand-text-{{ request_id }}">Show All</span>
+                    <i id="expand-icon-{{ request_id }}" class="fas fa-chevron-down"></i>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -77,7 +81,7 @@
             <!-- Send Button -->
             <button onclick="sendRequestMessage({{ request_id }}, {{ conversation_id }})" 
                     id="send-btn-{{ request_id }}"
-                    class="bg-primary-600 hover:bg-primary-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-gray-600 font-medium px-6 py-2 rounded-lg transition duration-300 flex items-center gap-2 h-fit">
+                    class="bg-white hover:bg-primary-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-gray-600 font-medium px-6 py-2 rounded-lg transition duration-300 flex items-center gap-2 h-fit">
                 <i class="fas fa-paper-plane"></i>
                 <span class="hidden sm:inline">Send</span>
             </button>
@@ -117,24 +121,31 @@
     </div>
     {% endif %}
 
-    <!-- Action Button for Requester -->
+    <!-- Action Buttons for Requester -->
     {% if is_requester and request_status == 'completed' %}
     <div class="mt-4 pt-4 border-t border-blue-200 dark:border-blue-800">
-        <button onclick="showGotItModal({{ request_id }})" 
-                class="w-full bg-green-600 hover:bg-green-700 text-gray-600 font-bold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
-            <i class="fas fa-check-circle"></i> Got It! Confirm Receipt
-        </button>
+        <div class="flex gap-2">
+            <button onclick="showGotItModal({{ request_id }})" 
+                    class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                <i class="fas fa-check-circle"></i> Got It! Confirm Receipt
+            </button>
+            <button onclick="showDidntReceiveModal({{ request_id }})" 
+                    class="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                <i class="fas fa-times-circle"></i> Didn't Receive
+            </button>
+        </div>
         <p class="text-xs text-center text-gray-600 dark:text-gray-400 mt-2">
-            Click this after you've received the material
+            Click "Got It" after you've received the material, or "Didn't Receive" if the handover failed
         </p>
     </div>
     {% endif %}
 </div>
 
 <!-- Got It Confirmation Modal -->
-<div id="gotit-modal-{{ request_id }}" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-6 max-w-md w-full mx-4">
-        <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Confirm Receipt</h3>
+<div id="gotit-modal-{{ request_id }}" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50">
+    <div class="flex items-center justify-center min-h-screen">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-6 max-w-md w-full mx-4">
+            <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Confirm Receipt</h3>
         <p class="text-gray-600 dark:text-gray-400 mb-4">
             Please confirm that you have received the material and optionally leave feedback for the donor.
         </p>
@@ -167,13 +178,64 @@
         <!-- Buttons -->
         <div class="flex gap-2">
             <button onclick="confirmGotIt({{ request_id }})" 
-                    class="flex-1 bg-green-600 hover:bg-green-700 text-gray-600 font-semibold py-2 px-4 rounded-lg transition duration-300">
+                    class="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300">
                 Confirm Receipt
             </button>
             <button onclick="closeGotItModal({{ request_id }})" 
-                    class="bg-gray-600 hover:bg-gray-700 text-gray-600 font-semibold py-2 px-4 rounded-lg transition duration-300">
+                    class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300">
                 Cancel
             </button>
+        </div>
+        </div>
+    </div>
+</div>
+
+<!-- Didn't Receive Modal -->
+<div id="didnt-receive-modal-{{ request_id }}" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50">
+    <div class="flex items-center justify-center min-h-screen">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-6 max-w-md w-full mx-4">
+            <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Report Failed Handover</h3>
+        <p class="text-gray-600 dark:text-gray-400 mb-4">
+            Please confirm that you did not receive the material. The material will be made available again for other requesters.
+        </p>
+        
+        <!-- Feedback -->
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                What happened? (optional)
+            </label>
+            <textarea id="not-received-feedback-{{ request_id }}" rows="3" 
+                      placeholder="e.g., Donor didn't show up, couldn't coordinate meeting time, etc."
+                      class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:text-white"></textarea>
+        </div>
+
+        <!-- Warning -->
+        <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3 mb-4">
+            <div class="flex gap-2">
+                <i class="fas fa-exclamation-triangle text-yellow-600 dark:text-yellow-400 mt-1"></i>
+                <div class="text-sm text-yellow-800 dark:text-yellow-200">
+                    <p class="font-medium mb-1">This action will:</p>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Mark this request as failed</li>
+                        <li>Make the material available again</li>
+                        <li>Close the chat</li>
+                        <li>Not increase the donor's donation count</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex gap-2">
+            <button onclick="confirmDidntReceive({{ request_id }})" 
+                    class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300">
+                Confirm - Didn't Receive
+            </button>
+            <button onclick="closeDidntReceiveModal({{ request_id }})" 
+                    class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300">
+                Cancel
+            </button>
+        </div>
         </div>
     </div>
 </div>
@@ -195,7 +257,7 @@ function getCookie(name) {
     return cookieValue;
 }
 
-const csrftoken = getCookie('csrftoken') || document.querySelector('[name=csrftoken]')?.value || '{{ csrf_token }}';
+var csrftoken = csrftoken || getCookie('csrftoken') || document.querySelector('[name=csrftoken]')?.value || '{{ csrf_token }}';
 
 let selectedRating = {};
 let chatPollingIntervals = {};
@@ -247,6 +309,77 @@ function showGotItModal(requestId) {
 
 function closeGotItModal(requestId) {
     document.getElementById(`gotit-modal-${requestId}`).classList.add('hidden');
+}
+
+function showDidntReceiveModal(requestId) {
+    document.getElementById(`didnt-receive-modal-${requestId}`).classList.remove('hidden');
+}
+
+function closeDidntReceiveModal(requestId) {
+    document.getElementById(`didnt-receive-modal-${requestId}`).classList.add('hidden');
+}
+
+function confirmDidntReceive(requestId) {
+    const feedback = document.getElementById(`not-received-feedback-${requestId}`).value;
+    
+    fetch(`/api/requests/${requestId}/mark-not-received/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            feedback: feedback
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Close the modal
+            closeDidntReceiveModal(requestId);
+            
+            // Show message
+            alert('Material marked as not received. The material is now available again for other requesters.');
+            
+            // Update UI without reload
+            updateUIAfterNotReceived(requestId);
+        } else {
+            alert('Error: ' + (data.error || 'Failed to mark as not received'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+
+function updateUIAfterNotReceived(requestId) {
+    // Find the chat container
+    const chatContainer = document.getElementById(`chat-messages-container-${requestId}`)?.closest('.mt-4');
+    
+    if (chatContainer) {
+        // Replace entire chat section with not received message
+        chatContainer.innerHTML = `
+            <div class="bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800 p-6 text-center">
+                <div class="w-16 h-16 bg-orange-100 dark:bg-orange-800 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-exclamation-circle text-3xl text-orange-600 dark:text-orange-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-orange-900 dark:text-orange-100 mb-2">
+                    Material Not Received
+                </h3>
+                <p class="text-sm text-orange-700 dark:text-orange-300 mb-4">
+                    You've reported that the material was not received. The material is now available again for other requesters.
+                </p>
+                <p class="text-xs text-orange-600 dark:text-orange-400">
+                    <i class="fas fa-info-circle"></i> This request has been marked as failed
+                </p>
+            </div>
+        `;
+    }
+    
+    // Stop polling and close WebSocket
+    stopChatPolling(requestId);
+    closeWebSocket(requestId);
 }
 
 function confirmGotIt(requestId) {
@@ -540,7 +673,8 @@ function initializeWebSocket(requestId, conversationId) {
     if (chatWebSockets[requestId]) return; // Already connected
     
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/chat/${conversationId}/`;
+    const authToken = '{{ auth_token }}';
+    const wsUrl = `${protocol}//${window.location.host}/ws/chat/${conversationId}/?token=${authToken}`;
     
     try {
         const ws = new WebSocket(wsUrl);
@@ -653,7 +787,7 @@ function addMessageToUI(requestId, message) {
                 <span class="text-xs font-medium text-gray-600 dark:text-gray-400">${escapeHtml(message.sender_name || 'User')}</span>
             </div>
             ` : ''}
-            <div class="${isOwn ? 'bg-primary-600 text-gray-600' : 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white'} rounded-2xl px-4 py-2 shadow-sm">
+            <div class="${isOwn ? 'bg-white text-gray-900' : 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white'} rounded-2xl px-4 py-2 shadow-sm">
                 <p class="text-sm break-words">${escapeHtml(message.content)}</p>
             </div>
             <div class="flex items-center gap-2 mt-1 ${isOwn ? 'justify-end' : 'justify-start'}">

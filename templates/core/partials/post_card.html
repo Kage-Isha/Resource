@@ -1,14 +1,14 @@
 {% load static %}
 
 <!-- Post Card -->
-<div class="bg-white dark:bg-gray-800 rounded-lg sm:rounded-xl shadow-sm mb-4 sm:mb-6 overflow-hidden" x-data="{ showMenu: false }">
+<div class="bg-white dark:bg-gray-800 rounded-lg sm:rounded-xl shadow-sm mb-4 sm:mb-6 overflow-hidden" x-data="{ showMenu: false }" data-testid="post-card">
     <!-- Post Header -->
     <div class="p-3 sm:p-4 flex items-center justify-between">
         <a href="{% url 'core:profile' post.author.username %}" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
             {% if post.author.profile_picture %}
                 <img src="{{ post.author.profile_picture.url }}" alt="{{ post.author.username }}" class="w-12 h-12 rounded-full object-cover">
             {% else %}
-                <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 font-medium">
+                <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-white font-medium">
                     {{ post.author.get_initials }}
                 </div>
             {% endif %}
@@ -23,7 +23,7 @@
             <!-- Follow Button for non-followed users -->
             <form method="post" action="{% url 'core:follow_user' post.author.username %}">
                 {% csrf_token %}
-                <button type="submit" class="inline-flex items-center px-4 py-1.5 border-2 border-primary-600 rounded-full text-sm font-medium text-gray-900 dark:text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-all">
+                <button type="submit" class="inline-flex items-center px-4 py-1.5 border-2 border-primary-600 rounded-full text-sm font-medium text-primary-600 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-all">
                     <i class="fas fa-user-plus mr-1.5"></i>
                     Follow
                 </button>
@@ -43,7 +43,8 @@
             {% if post.author != user %}
             <button onclick="openReportModal('post', {{ post.id }}, '{{ post.author.username }}')" 
                     class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-all"
-                    title="Report this post">
+                    title="Report this post"
+                    data-testid="report-post-{{ post.id }}">
                 <i class="fas fa-flag text-gray-500 dark:text-gray-400"></i>
             </button>
             {% endif %}
@@ -122,7 +123,7 @@
                     {% if comment.author.profile_picture %}
                         <img src="{{ comment.author.profile_picture.url }}" alt="{{ comment.author.username }}" class="w-8 h-8 rounded-full">
                     {% else %}
-                        <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
+                        <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
                             {{ comment.author.get_initials }}
                         </div>
                     {% endif %}
@@ -168,7 +169,7 @@
                     {% if comment.author.profile_picture %}
                         <img src="{{ comment.author.profile_picture.url }}" alt="{{ comment.author.username }}" class="w-8 h-8 rounded-full">
                     {% else %}
-                        <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
+                        <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
                             {{ comment.author.get_initials }}
                         </div>
                     {% endif %}
@@ -244,7 +245,7 @@
                        placeholder="Write a comment..." 
                        required
                        class="flex-1 px-4 py-2 border border-gray-300 bg-white text-gray-900 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500">
-                <button type="submit" class="p-2 bg-primary-600 text-gray-600 rounded-full hover:bg-primary-700 transition-all">
+                <button type="submit" class="p-2 bg-white text-primary-600 rounded-full hover:bg-gray-50 transition-all border border-gray-300">
                     <i class="fas fa-paper-plane"></i>
                 </button>
             </form>
@@ -388,7 +389,7 @@ document.addEventListener('submit', function(e) {
                             {% if user.profile_picture %}
                             <img src="{{ user.profile_picture.url }}" alt="${currentUser}" class="w-8 h-8 rounded-full">
                             {% else %}
-                            <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">
+                            <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">
                                 ${userInitials}
                             </div>
                             {% endif %}

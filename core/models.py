@@ -15,12 +15,15 @@ MEDIA_TYPE_CHOICES = [
 
 def get_media_upload_path(instance, filename):
     """Generate file path for uploaded media"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
     try:
         ext = filename.split('.')[-1].lower()
         filename = f"{uuid.uuid4().hex[:10]}.{ext}"
         return os.path.join('posts', str(instance.author.id), filename)
     except Exception as e:
-        # Fallback to a default path if there's an error
+        logger.error(f"Error processing filename {filename}: {e}")
         return os.path.join('posts', 'default', f"{uuid.uuid4().hex[:10]}_{filename}")
 
 class Post(models.Model):
@@ -89,8 +92,10 @@ class Post(models.Model):
                         self.media_type = 'image'
                     elif ext in ['mp4', 'mov', 'avi', 'webm', 'mkv', 'flv']:
                         self.media_type = 'video'
-                except Exception:
-                    pass  # If there's an error, media_type will remain None
+                except Exception as e:
+                    import logging
+                    logger = logging.getLogger(__name__)
+                    logger.warning(f"Could not determine media type for {self.media_file.name}: {e}")
             
             super().save(*args, **kwargs)
         except Exception as e:
@@ -100,23 +105,29 @@ class Post(models.Model):
         return reverse('post_detail', kwargs={'slug': self.slug})
 
     def update_like_count(self):
-        """Update the cached like count"""
+        """Update the cached like count (use sparingly - prefer atomic updates)"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
             self.like_count = self.likes.count()
             self.save(update_fields=['like_count'])
             return self.like_count
         except Exception as e:
-            print(f"Error updating like count: {e}")
+            logger.error(f"Error updating like count: {e}")
             return self.like_count
 
     def update_comment_count(self):
-        """Update the cached comment count"""
+        """Update the cached comment count (use sparingly - prefer atomic updates)"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
             self.comment_count = self.comments.count()
             self.save(update_fields=['comment_count'])
             return self.comment_count
         except Exception as e:
-            print(f"Error updating comment count: {e}")
+            logger.error(f"Error updating comment count: {e}")
             return self.comment_count
 
     def get_likes_count(self):
@@ -146,20 +157,36 @@ class Like(models.Model):
         return f"{self.user.username} likes {self.post}"
 
     def save(self, *args, **kwargs):
+        from django.db.models import F
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
+            is_new = self.pk is None
             super().save(*args, **kwargs)
-            self.post.update_like_count()
+            # Use atomic F() expression to avoid race conditions
+            if is_new:
+                Post.objects.filter(pk=self.post_id).update(
+                    like_count=F('like_count') + 1
+                )
         except Exception as e:
-            print(f"Error saving like: {e}")
+            logger.error(f"Error saving like: {e}", exc_info=True)
             raise
 
     def delete(self, *args, **kwargs):
+        from django.db.models import F
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
-            post = self.post
+            post_id = self.post_id
             super().delete(*args, **kwargs)
-            post.update_like_count()
+            # Use atomic F() expression to avoid race conditions
+            Post.objects.filter(pk=post_id).update(
+                like_count=F('like_count') - 1
+            )
         except Exception as e:
-            print(f"Error deleting like: {e}")
+            logger.error(f"Error deleting like: {e}", exc_info=True)
             raise
 
 class Comment(models.Model):
@@ -177,20 +204,36 @@ class Comment(models.Model):
         return f"{self.author.username}'s comment on {self.post}"
 
     def save(self, *args, **kwargs):
+        from django.db.models import F
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
+            is_new = self.pk is None
             super().save(*args, **kwargs)
-            self.post.update_comment_count()
+            # Use atomic F() expression to avoid race conditions
+            if is_new:
+                Post.objects.filter(pk=self.post_id).update(
+                    comment_count=F('comment_count') + 1
+                )
         except Exception as e:
-            print(f"Error saving comment: {e}")
+            logger.error(f"Error saving comment: {e}", exc_info=True)
             raise
 
     def delete(self, *args, **kwargs):
+        from django.db.models import F
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
-            post = self.post
+            post_id = self.post_id
             super().delete(*args, **kwargs)
-            post.update_comment_count()
+            # Use atomic F() expression to avoid race conditions
+            Post.objects.filter(pk=post_id).update(
+                comment_count=F('comment_count') - 1
+            )
         except Exception as e:
-            print(f"Error deleting comment: {e}")
+            logger.error(f"Error deleting comment: {e}", exc_info=True)
             raise
 
     def is_reply(self):
@@ -360,27 +403,38 @@ class Message(models.Model):
         return decrypt_message(self.content)
     
     def save(self, *args, **kwargs):
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
             # Encrypt content before saving if it's not already encrypted
-            # Check if content looks like base64 (encrypted)
-            if self.content and not kwargs.get('skip_encryption', False):
-                try:
-                    import base64
-                    base64.b64decode(self.content)
-                    # Already encrypted, don't re-encrypt
-                except:
-                    # Not encrypted, encrypt it
+            skip_encryption = kwargs.pop('skip_encryption', False)
+            
+            if self.content and not skip_encryption:
+                # Check if content is already encrypted by looking for encryption marker
+                # Encrypted messages start with base64 and contain specific patterns
+                if not self._is_encrypted(self.content):
                     from .encryption import encrypt_message
                     self.content = encrypt_message(self.content)
             
-            kwargs.pop('skip_encryption', None)
             super().save(*args, **kwargs)
             # Update conversation's last_message and updated_at
             self.conversation.last_message = self
             self.conversation.save(update_fields=['last_message', 'updated_at'])
         except Exception as e:
-            print(f"Error saving message: {e}")
+            logger.error(f"Error saving message: {e}", exc_info=True)
             raise
+    
+    def _is_encrypted(self, content: str) -> bool:
+        """Check if content is already encrypted"""
+        try:
+            import base64
+            # Try to decode as base64
+            decoded = base64.b64decode(content)
+            # Encrypted content should be at least 32 bytes (nonce + tag + minimal data)
+            return len(decoded) >= 32
+        except Exception:
+            return False
     
     def mark_as_read(self):
         """Mark message as read"""
@@ -480,6 +534,16 @@ class ContactMessage(models.Model):
     is_read = models.BooleanField(default=False)
     is_replied = models.BooleanField(default=False)
     admin_notes = models.TextField(blank=True, help_text='Internal notes for admins')
+    admin_reply = models.TextField(blank=True, help_text='Reply message sent to user')
+    replied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='contact_replies',
+        help_text='Admin who replied to this message'
+    )
+    replied_at = models.DateTimeField(null=True, blank=True, help_text='When admin replied')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     

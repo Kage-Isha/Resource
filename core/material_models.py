@@ -237,18 +237,16 @@ class StudyMaterial(models.Model):
             raise ValueError(f"Error saving material: {str(e)}")
     
     @staticmethod
-    def calculate_distance(lat1, lon1, lat2, lon2, use_real_world=True):
+    def calculate_distance(lat1, lon1, lat2, lon2):
         """
-        Calculate distance between two points using Haversine formula with correction factor
+        Calculate distance between two points using Haversine formula
         
         Args:
             lat1, lon1: Origin coordinates
             lat2, lon2: Destination coordinates
-            use_real_world: If True, applies 1.9x correction factor for road distance
-                           If False, uses straight-line Haversine distance
         
         Returns:
-            Distance in kilometers
+            Distance in kilometers (straight-line distance)
         """
         from math import radians, sin, cos, sqrt, atan2
         
@@ -270,18 +268,16 @@ class StudyMaterial(models.Model):
         c = 2 * atan2(sqrt(a), sqrt(1 - a))
         
         distance = R * c
-
         
         return distance
     
-    def is_within_radius(self, user_lat, user_lon, radius_km=1.9, use_real_world=True):
+    def is_within_radius(self, user_lat, user_lon, radius_km=1.9):
         """
         Check if material is within specified radius of user's location
         
         Args:
             user_lat, user_lon: User's coordinates
             radius_km: Radius in kilometers (default: 1.9)
-            use_real_world: If True, uses road distance; if False, uses straight-line
         
         Returns:
             Boolean indicating if within radius
@@ -291,27 +287,24 @@ class StudyMaterial(models.Model):
         
         distance = self.calculate_distance(
             self.latitude, self.longitude,
-            user_lat, user_lon,
-            use_real_world=use_real_world
+            user_lat, user_lon
         )
         
         return distance is not None and distance <= radius_km
     
-    def get_distance_from(self, user_lat, user_lon, use_real_world=True):
+    def get_distance_from(self, user_lat, user_lon):
         """
         Get distance from user's location
         
         Args:
             user_lat, user_lon: User's coordinates
-            use_real_world: If True, uses road distance; if False, uses straight-line
         
         Returns:
-            Distance in kilometers
+            Distance in kilometers (straight-line distance)
         """
         return self.calculate_distance(
             self.latitude, self.longitude,
-            user_lat, user_lon,
-            use_real_world=use_real_world
+            user_lat, user_lon
         )
 
 
@@ -479,6 +472,12 @@ class MaterialRequest(models.Model):
             
             self.save()
             
+            # Delete temporary conversation
+            if self.conversation:
+                self.conversation.delete()
+                self.conversation = None
+                self.save()
+            
             # Increment donor's successful donation count
             donor = self.material.donor
             if hasattr(donor, 'successful_donations_count'):
@@ -513,7 +512,19 @@ class MaterialRequest(models.Model):
             self.received_at = timezone.now()
             self.requester_feedback = feedback
             self.feedback_submitted_at = timezone.now() if feedback else None
+            
+            # Close chat
+            if self.chat_active:
+                self.chat_active = False
+                self.chat_closed_at = timezone.now()
+            
             self.save()
+            
+            # Delete temporary conversation
+            if self.conversation:
+                self.conversation.delete()
+                self.conversation = None
+                self.save()
             
             # Make material available again
             self.material.has_approved_request = False

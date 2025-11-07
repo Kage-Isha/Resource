@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import F
 from .report_models import Report, ReportStatistics
 from .models import Post, Message
 from accounts.models import CustomUser
@@ -51,6 +52,26 @@ class ReportSerializer(serializers.ModelSerializer):
             if request:
                 return request.build_absolute_uri(obj.reported_user.profile_picture.url)
         return None
+    
+    def validate_screenshot(self, value):
+        """Validate screenshot field."""
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        if not value:
+            logger.warning("Screenshot validation failed: No screenshot provided")
+            raise serializers.ValidationError("Screenshot is required as evidence.")
+        
+        # Validate file size (max 10MB)
+        try:
+            if value.size > 10 * 1024 * 1024:
+                logger.warning(f"Screenshot validation failed: File too large ({value.size} bytes)")
+                raise serializers.ValidationError("Screenshot file size must be less than 10MB.")
+        except AttributeError as e:
+            logger.error(f"Screenshot validation error: {e}")
+            raise serializers.ValidationError("Invalid screenshot file.")
+        
+        return value
     
     def validate(self, data):
         """Validate that exactly one of post_id, message_id, or profile_username is provided."""
@@ -137,6 +158,9 @@ class ReportSerializer(serializers.ModelSerializer):
         validated_data.pop('message_id', None)
         validated_data.pop('profile_username', None)
         
+        # Remove reporter if it exists (will be set explicitly)
+        validated_data.pop('reporter', None)
+        
         # Create the report
         report = Report.objects.create(
             reporter=request.user,
@@ -158,16 +182,16 @@ class ReportSerializer(serializers.ModelSerializer):
         
         report.save()
         
-        # Update report statistics
+        # Update report statistics using atomic operations
         stats, created = ReportStatistics.objects.get_or_create(user=reported_user)
-        stats.total_reports_received += 1
+        stats.total_reports_received = F('total_reports_received') + 1
         stats.last_reported_at = report.created_at
-        stats.save()
+        stats.save(update_fields=['total_reports_received', 'last_reported_at'])
         
         reporter_stats, created = ReportStatistics.objects.get_or_create(user=request.user)
-        reporter_stats.total_reports_made += 1
+        reporter_stats.total_reports_made = F('total_reports_made') + 1
         reporter_stats.last_report_made_at = report.created_at
-        reporter_stats.save()
+        reporter_stats.save(update_fields=['total_reports_made', 'last_report_made_at'])
         
         return report
 
@@ -177,7 +201,7 @@ class ReportDetailSerializer(serializers.ModelSerializer):
     
     reporter = serializers.SerializerMethodField()
     reported_user = serializers.SerializerMethodField()
-    reviewed_by_username = serializers.CharField(source='reviewed_by.username', read_only=True)
+    reviewed_by_username = serializers.SerializerMethodField()
     
     report_type_display = serializers.CharField(source='get_report_type_display', read_only=True)
     reason_display = serializers.CharField(source='get_reason_display', read_only=True)
@@ -196,6 +220,10 @@ class ReportDetailSerializer(serializers.ModelSerializer):
             'email': obj.reporter.email,
             'profile_picture': self._get_profile_picture_url(obj.reporter),
         }
+    
+    def get_reviewed_by_username(self, obj):
+        """Get reviewer username, handling None case."""
+        return obj.reviewed_by.username if obj.reviewed_by else None
     
     def get_reported_user(self, obj):
         return {

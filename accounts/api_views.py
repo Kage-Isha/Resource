@@ -43,14 +43,11 @@ def login(request):
             'error': 'Please provide both email and password'
         }, status=status.HTTP_400_BAD_REQUEST)
     
-    try:
-        user = User.objects.get(email=email)
-    except User.DoesNotExist:
-        return Response({
-            'error': 'Invalid credentials'
-        }, status=status.HTTP_401_UNAUTHORIZED)
+    # Use authenticate to leverage the custom authentication backend
+    from django.contrib.auth import authenticate
+    user = authenticate(request, email=email, password=password)
     
-    if not user.check_password(password):
+    if user is None:
         return Response({
             'error': 'Invalid credentials'
         }, status=status.HTTP_401_UNAUTHORIZED)

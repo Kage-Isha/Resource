@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}{{ material.title }} - BIM Resource Share{% endblock %}
+{% block title %}{{ material.title }} - BIM Knowledge{% endblock %}
 
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-8">
@@ -67,7 +67,7 @@
                     {% if material.donor.profile_picture %}
                         <img src="{{ material.donor.profile_picture.url }}" alt="{{ material.donor.username }}" class="w-12 h-12 rounded-full object-cover">
                     {% else %}
-                        <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 font-medium">
+                        <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-white font-medium">
                             {{ material.donor.get_initials }}
                         </div>
                     {% endif %}
@@ -154,7 +154,7 @@
                         <!-- No existing request, show request form -->
                         <div x-show="!showRequestForm">
                             <button @click="showRequestForm = true" 
-                                    class="w-full bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                                    class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
                                 <i class="fas fa-heart"></i>
                                 <span>Request This Book</span>
                             </button>
@@ -167,7 +167,7 @@
                                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none" 
                                           rows="3"></textarea>
                                 <div class="flex gap-3 mt-4">
-                                    <button type="submit" class="flex-1 bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-3 px-6 rounded-lg transition duration-300">
+                                    <button type="submit" class="flex-1 bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
                                         Send Request
                                     </button>
                                     <button type="button" @click="showRequestForm = false" class="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold py-3 px-6 rounded-lg transition duration-300">
@@ -179,7 +179,7 @@
                     {% endif %}
                 {% else %}
                     <a href="{% url 'materials:download' material.id %}" 
-                       class="w-full bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                       class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
                         <i class="fas fa-download"></i>
                         <span>Download PDF</span>
                     </a>

@@ -3,6 +3,9 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse
 from core.material_models import StudyMaterial, MaterialRequest
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def donations_home_view(request):
@@ -42,7 +45,9 @@ def browse_materials_view(request):
             user_has_location = True
             lat = request.user.latitude
             lon = request.user.longitude
-            print(f"DEBUG: User {request.user.username} location from CustomUser: {lat}, {lon}")
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.debug(f"User {request.user.username} location from CustomUser: {lat}, {lon}")
         # Then check UserLocation model
         elif hasattr(request.user, 'user_location'):
             try:
@@ -51,9 +56,9 @@ def browse_materials_view(request):
                     user_has_location = True
                     lat = user_location.latitude
                     lon = user_location.longitude
-                    print(f"DEBUG: User {request.user.username} location from UserLocation: {lat}, {lon}")
+                    logger.debug(f"User {request.user.username} location from UserLocation: {lat}, {lon}")
             except Exception as e:
-                print(f"DEBUG: Exception accessing user_location: {e}")
+                logger.warning(f"Exception accessing user_location: {e}")
         
         if user_has_location:
             # Filter books within 5km radius
@@ -64,27 +69,22 @@ def browse_materials_view(request):
                     filtered_materials.append(material)
                 # Books must be within 5km
                 elif material.material_type == 'book':
-                    print(f"DEBUG: Book '{material.title}' location: {material.latitude}, {material.longitude}")
+                    logger.debug(f"Book '{material.title}' location: {material.latitude}, {material.longitude}")
                     # Only show books that have location data
                     if material.latitude and material.longitude:
-                        distance = material.get_distance_from(lat, lon, use_real_world=True)
-                        print(f"="*60)
-                        print(f"DEBUG BROWSE: Book '{material.title}'")
-                        print(f"DEBUG BROWSE: Material location: ({material.latitude}, {material.longitude})")
-                        print(f"DEBUG BROWSE: User location: ({lat}, {lon})")
-                        print(f"DEBUG BROWSE: Calculated distance: {distance:.2f} km")
-                        print(f"="*60)
-                        if material.is_within_radius(lat, lon, 1.9, use_real_world=True):
+                        distance = material.get_distance_from(lat, lon)
+                        logger.debug(f"Book '{material.title}' - Material: ({material.latitude}, {material.longitude}), User: ({lat}, {lon}), Distance: {distance:.2f} km")
+                        if material.is_within_radius(lat, lon, 1.9):
                             # Add distance for display
                             material.distance_km = distance
                             filtered_materials.append(material)
-                            print(f"DEBUG: Book INCLUDED (within 5km)")
+                            logger.debug(f"Book INCLUDED (within 5km)")
                         else:
-                            print(f"DEBUG: Book EXCLUDED (too far)")
+                            logger.debug(f"Book EXCLUDED (too far)")
                     else:
-                        print(f"DEBUG: Book EXCLUDED (no location data)")
+                        logger.debug(f"Book EXCLUDED (no location data)")
             materials = filtered_materials
-            print(f"DEBUG: Total materials after filtering: {len(filtered_materials)}")
+            logger.debug(f"Total materials after filtering: {len(filtered_materials)}")
         else:
             # Only prompt for location if there are physical books to show
             has_physical_books = materials.filter(material_type='book').exists()
@@ -163,7 +163,6 @@ def create_donation_view(request):
             longitude=longitude
         )
         
-        messages.success(request, 'Material donated successfully!')
         return redirect('materials:my_donations')
     
     return render(request, 'materials/create.html')
@@ -190,8 +189,17 @@ def my_donations_view(request):
 @login_required
 def my_requests_view(request):
     """User's material requests"""
+    from rest_framework.authtoken.models import Token
+    
     requests = MaterialRequest.objects.filter(requester=request.user).select_related('material', 'material__donor', 'conversation').order_by('-requested_at')
-    return render(request, 'materials/my_requests.html', {'requests': requests})
+    
+    # Get or create auth token for WebSocket authentication
+    auth_token, created = Token.objects.get_or_create(user=request.user)
+    
+    return render(request, 'materials/my_requests.html', {
+        'requests': requests,
+        'auth_token': auth_token.key,
+    })
 
 
 @login_required
@@ -209,16 +217,6 @@ def request_material_view(request, material_id):
         ).first()
         
         if existing_request:
-            if existing_request.status == 'rejected':
-                messages.error(request, 'Your previous request for this material was rejected. You cannot request it again.')
-            elif existing_request.status == 'pending':
-                messages.info(request, 'You already have a pending request for this material.')
-            elif existing_request.status == 'approved':
-                messages.info(request, 'Your request has already been approved. Check your requests page.')
-            elif existing_request.status == 'on_hold':
-                messages.info(request, 'Your request is on hold while another request is being processed.')
-            else:
-                messages.info(request, f'You already have a {existing_request.status} request for this material.')
             return redirect('materials:detail', material_id=material_id)
         
         # Create new request
@@ -228,7 +226,6 @@ def request_material_view(request, material_id):
             message=message
         )
         
-        messages.success(request, 'Request sent successfully!')
         return redirect('materials:detail', material_id=material_id)
     
     return redirect('materials:detail', material_id=material_id)
@@ -244,7 +241,7 @@ def download_pdf_view(request, material_id):
         response['Content-Disposition'] = f'attachment; filename="{material.title}.pdf"'
         return response
     
-    messages.error(request, 'PDF file not found')
+    
     return redirect('materials:detail', material_id=material_id)
 
 
@@ -255,7 +252,7 @@ def delete_material_view(request, material_id):
     
     if request.method == 'POST':
         material.delete()
-        messages.success(request, 'Material deleted successfully!')
+        
         return redirect('materials:my_donations')
     
     return redirect('materials:detail', material_id=material_id)
@@ -265,6 +262,7 @@ def delete_material_view(request, material_id):
 def donation_requests_view(request, material_id):
     """View all requests for a specific donation (donor only)"""
     from core.material_models import SEMESTER_CHOICES
+    from rest_framework.authtoken.models import Token
     
     material = get_object_or_404(StudyMaterial, id=material_id, donor=request.user)
     
@@ -280,6 +278,9 @@ def donation_requests_view(request, material_id):
     completed_count = requests.filter(status='completed').count()
     rejected_count = requests.filter(status='rejected').count()
     
+    # Get or create auth token for WebSocket authentication
+    auth_token, created = Token.objects.get_or_create(user=request.user)
+    
     context = {
         'material': material,
         'requests': requests,
@@ -288,6 +289,7 @@ def donation_requests_view(request, material_id):
         'on_hold_count': on_hold_count,
         'completed_count': completed_count,
         'rejected_count': rejected_count,
+        'auth_token': auth_token.key,
     }
     
     return render(request, 'materials/donation_requests.html', context)
@@ -321,10 +323,9 @@ def donation_edit_view(request, material_id):
         
         try:
             material.save()
-            messages.success(request, 'Donation updated successfully!')
             return redirect('materials:my_donations')
         except Exception as e:
-            messages.error(request, f'Error updating donation: {str(e)}')
+            pass
     
     context = {
         'material': material,

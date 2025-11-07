@@ -161,18 +161,28 @@ class Report(models.Model):
         """
         Verify the report, increment the reported user's report count,
         and automatically delete the reported post if applicable.
+        Uses transaction to ensure data consistency.
         """
+        from django.db import transaction
+        from django.db.models import F
+        
         if self.status != 'verified':
-            self.status = 'verified'
-            self.reviewed_by = admin_user
-            self.reviewed_at = timezone.now()
-            self.action_taken = action_taken if action_taken else 'Content removed'
-            self.admin_notes = admin_notes
-            self.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'action_taken', 'admin_notes', 'updated_at'])
-            
-            # Increment the reported user's report count
-            self.reported_user.report_count += 1
-            self.reported_user.save(update_fields=['report_count'])
+            with transaction.atomic():
+                self.status = 'verified'
+                self.reviewed_by = admin_user
+                self.reviewed_at = timezone.now()
+                self.action_taken = action_taken if action_taken else 'Content removed'
+                self.admin_notes = admin_notes
+                self.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'action_taken', 'admin_notes', 'updated_at'])
+                
+                # Increment the reported user's report count
+                self.reported_user.report_count += 1
+                self.reported_user.save(update_fields=['report_count'])
+                
+                # Update ReportStatistics for verified reports
+                ReportStatistics.objects.filter(user=self.reported_user).update(
+                    verified_reports_received=F('verified_reports_received') + 1
+                )
             
             # Automatically delete the reported content
             if self.report_type == 'post':

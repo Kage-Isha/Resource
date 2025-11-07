@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}{{ news.title }} - BIM Resource Share{% endblock %}
+{% block title %}{{ news.title }} - BIM Knowledge{% endblock %}
 
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-8">
@@ -36,7 +36,7 @@
                 {% if news.author.profile_picture %}
                 <img src="{{ news.author.profile_picture.url }}" alt="{{ news.author.username }}" class="w-12 h-12 rounded-full">
                 {% else %}
-                <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 font-semibold">
+                <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-white font-semibold">
                     {{ news.author.get_initials }}
                 </div>
                 {% endif %}

@@ -30,10 +30,6 @@ class SignUpView(CreateView):
         user.save()
         # Store user ID in session for step 2
         self.request.session['signup_user_id'] = user.id
-        messages.success(
-            self.request, 
-            _('Account created! Now complete your profile.')
-        )
         return redirect(self.success_url)
 
 def signup_profile_view(request):
@@ -42,7 +38,6 @@ def signup_profile_view(request):
     user_id = request.session.get('signup_user_id')
     
     if not user_id:
-        messages.error(request, 'Please sign up first.')
         return redirect('accounts:signup')
     
     user = get_object_or_404(CustomUser, id=user_id)
@@ -57,7 +52,6 @@ def signup_profile_view(request):
             form.save()
             # Clear session data
             del request.session['signup_user_id']
-            messages.success(request, _('Profile completed! Welcome to BIM Resource Share.'))
             return redirect('core:home')
     else:
         form = UserProfileForm(instance=user)
@@ -101,7 +95,6 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         return reverse_lazy('accounts:profile', kwargs={'pk': self.request.user.pk})
     
     def form_valid(self, form):
-        messages.success(self.request, _('Your profile has been updated!'))
         return super().form_valid(form)
     
     def get_context_data(self, **kwargs):
@@ -139,7 +132,6 @@ class LocationUpdateView(LoginRequiredMixin, UpdateView):
         user.longitude = location.longitude
         user.save()
         
-        messages.success(self.request, _('Your location has been updated!'))
         return super().form_valid(form)
     
     def get_context_data(self, **kwargs):
@@ -161,7 +153,6 @@ class CustomPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
         return reverse_lazy('accounts:profile', kwargs={'pk': self.request.user.pk})
     
     def form_valid(self, form):
-        messages.success(self.request, _('Your password was successfully updated!'))
         return super().form_valid(form)
     
     def get_context_data(self, **kwargs):
@@ -180,17 +171,13 @@ def custom_login(request):
         if user is not None:
             login(request, user)
             next_url = request.GET.get('next', 'core:home')
-            messages.success(request, _('You have been logged in successfully!'))
             return redirect(next_url)
-        else:
-            messages.error(request, _('Invalid email or password. Please try again.'))
     
     return render(request, 'accounts/login.html')
 
 def custom_logout(request):
     """Custom logout view."""
     logout(request)
-    messages.success(request, _('You have been logged out successfully.'))
     return redirect('core:home')
 
 @login_required
@@ -206,7 +193,6 @@ def delete_account(request):
         user.is_active = False
         user.save()
         logout(request)
-        messages.success(request, _('Your account has been deleted successfully.'))
         return redirect('core:home')
     
     return render(request, 'accounts/account_confirm_delete.html')

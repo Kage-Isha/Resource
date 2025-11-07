@@ -132,22 +132,18 @@ class AdminReportViewSet(viewsets.ReadOnlyModelViewSet):
         )
         
         if success:
-            # Update statistics
-            reported_stats, _ = ReportStatistics.objects.get_or_create(user=report.reported_user)
-            reported_stats.verified_reports_received += 1
-            reported_stats.save()
-            
-            # Check if user should be auto-banned
-            was_banned = report.reported_user.auto_ban_if_needed()
-            
+            # Statistics are now updated in the model's verify() method
             message = 'Report verified successfully. Reported user\'s report count has been incremented.'
-            if was_banned:
-                message += f' User has been automatically banned (Ban #{report.reported_user.ban_count}).'
+            
+            # Check if user is flagged (3+ reports)
+            is_flagged = report.reported_user.report_count >= 3
+            if is_flagged:
+                message += f' User is now flagged with {report.reported_user.report_count} verified reports.'
             
             return Response({
                 'success': True,
                 'message': message,
-                'user_banned': was_banned,
+                'user_flagged': is_flagged,
                 'report': ReportDetailSerializer(report, context={'request': request}).data
             })
         else:
@@ -169,10 +165,11 @@ class AdminReportViewSet(viewsets.ReadOnlyModelViewSet):
         )
         
         if success:
-            # Update reporter's false report count
-            reporter_stats, _ = ReportStatistics.objects.get_or_create(user=report.reporter)
-            reporter_stats.false_reports_made += 1
-            reporter_stats.save()
+            # Update reporter's false report count using atomic operation
+            from django.db.models import F
+            ReportStatistics.objects.filter(user=report.reporter).update(
+                false_reports_made=F('false_reports_made') + 1
+            )
             
             return Response({
                 'success': True,

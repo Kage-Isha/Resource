@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}My Donations - BIM Resource Share{% endblock %}
+{% block title %}My Donations - BIM Knowledge{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
@@ -10,7 +10,7 @@
             <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">My Donations</h1>
             <p class="text-gray-600 dark:text-gray-400">Manage your donated materials</p>
         </div>
-        <a href="{% url 'materials:donate' %}" class="bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
+        <a href="{% url 'materials:donate' %}" class="bg-primary-600 text-white font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
             <i class="fas fa-plus"></i>
             <span>New Donation</span>
         </a>
@@ -75,7 +75,7 @@
                             <i class="fas fa-eye"></i> View Details
                         </a>
                         <div class="flex gap-2">
-                            <a href="{% url 'materials:view_requests' material.id %}" class="flex-1 text-center bg-primary-600 hover:bg-primary-700 text-gray-600 font-medium py-2.5 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                            <a href="{% url 'materials:view_requests' material.id %}" class="flex-1 text-center bg-primary-600 text-white font-medium py-2.5 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
                                 <i class="fas fa-inbox"></i> Requests
                             </a>
                             <a href="{% url 'materials:edit' material.id %}" class="flex-1 text-center bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 text-gray-900 dark:text-white font-medium py-2.5 px-4 rounded-lg transition duration-300 border border-gray-300 dark:border-gray-600 flex items-center justify-center gap-2">
@@ -96,7 +96,7 @@
             <p class="text-gray-600 dark:text-gray-400 mb-6">
                 Start sharing your study materials with fellow students
             </p>
-            <a href="{% url 'materials:donate' %}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-2 px-6 rounded-lg transition duration-300">
+            <a href="{% url 'materials:donate' %}" class="inline-flex items-center gap-2 bg-primary-600 text-white font-semibold py-2 px-6 rounded-lg transition duration-300">
                 <i class="fas fa-plus"></i>
                 <span>Create First Donation</span>
             </a>

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}About Us - BIM Resource Share{% endblock %}
+{% block title %}About Us - BIM Knowledge{% endblock %}
 
 {% block content %}
 <!-- About Us Section -->
@@ -35,7 +35,7 @@
             <!-- CTA Buttons -->
             <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
                 {% if not user.is_authenticated %}
-                <a href="{% url 'accounts:signup' %}" class="inline-flex items-center justify-center px-8 py-3 bg-primary-600 text-gray_600 rounded-xl font-semibold text-lg hover:bg-primary-700 transition-all duration-300 shadow-lg">
+                <a href="{% url 'accounts:signup' %}" class="inline-flex items-center justify-center px-8 py-3 bg-primary-600 text-white rounded-xl font-semibold text-lg transition-all duration-300 shadow-lg">
                     <i class="fas fa-user-plus mr-2"></i>
                     Join Now
                 </a>

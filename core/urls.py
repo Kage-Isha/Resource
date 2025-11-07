@@ -1,4 +1,5 @@
 from django.urls import path, include
+from django.shortcuts import render
 from rest_framework.routers import DefaultRouter
 from . import views
 from . import material_views
@@ -25,13 +26,12 @@ urlpatterns = [
     path('', views.home_view, name='home'),
     path('about/', views.about_view, name='about'),
     path('contact/', views.contact_view, name='contact'),
-    path('privacy/', views.privacy_view, name='privacy'),
-    path('terms/', views.terms_view, name='terms'),
     path('feed/', views.feed_view, name='feed'),
     path('explore/', views.explore_view, name='explore'),
     path('profile/<str:username>/', views.profile_view, name='profile'),
     path('chat/', views.chat_view, name='chat'),
     path('chat/<int:conversation_id>/', views.chat_conversation_view, name='chat_conversation'),
+    path('test-auth/', lambda request: render(request, 'test_auth.html'), name='test_auth'),
     
     # Post actions
     path('posts/create/', views.create_post_view, name='create_post'),
@@ -88,6 +88,7 @@ urlpatterns = [
     path('api/redis/conversations/<int:conversation_id>/typing/', redis_views.typing_users, name='typing_users'),
     path('api/redis/conversations/<int:conversation_id>/cached-messages/', redis_views.cached_messages, name='cached_messages'),
     path('api/redis/heartbeat/', redis_views.heartbeat, name='heartbeat'),
+    path('api/users/online-status/', redis_views.online_status, name='online_status'),
     
     # Material sharing system endpoints
     path('api/materials/search/', material_views.search_materials, name='search_materials'),

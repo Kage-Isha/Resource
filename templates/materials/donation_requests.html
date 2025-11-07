@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Donation Requests - {{ material.title }} - BIM Resource Share{% endblock %}
+{% block title %}Donation Requests - {{ material.title }} - BIM Knowledge{% endblock %}
 
 {% block content %}
 <div class="max-w-6xl mx-auto px-4 py-8">
@@ -23,7 +23,7 @@
                     </span>
                 </div>
             </div>
-            <a href="{% url 'materials:edit' material.id %}" class="bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
+            <a href="{% url 'materials:edit' material.id %}" class="bg-primary-600 text-white font-semibold py-2 px-6 rounded-lg transition duration-300 flex items-center gap-2">
                 <i class="fas fa-edit"></i>
                 <span>Edit Donation</span>
             </a>
@@ -132,7 +132,7 @@
                     {% elif request.status == 'approved' %}
                         {% if request.chat_active and request.conversation %}
                             <!-- Inline Temporary Chat -->
-                            {% include 'materials/request_chat.html' with request_id=request.id conversation_id=request.conversation.id other_user=request.requester.username is_donor=True request_status=request.status %}
+                            {% include 'materials/request_chat.html' with request_id=request.id conversation_id=request.conversation.id other_user=request.requester.username is_donor=True request_status=request.status auth_token=auth_token %}
                         {% elif not request.conversation %}
                             <div class="text-center text-sm text-red-600 dark:text-red-400 py-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
                                 <i class="fas fa-exclamation-triangle"></i> Chat conversation not created. Please try rejecting and re-approving this request.
@@ -216,7 +216,7 @@ function getCookie(name) {
     return cookieValue;
 }
 
-const csrftoken = getCookie('csrftoken') || document.querySelector('[name=csrf-token]')?.content;
+var csrftoken = csrftoken || getCookie('csrftoken') || document.querySelector('[name=csrf-token]')?.content;
 
 console.log('CSRF Token:', csrftoken); // Debug
 

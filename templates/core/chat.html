@@ -27,13 +27,17 @@
                     </div>
                     {% for follower in mutual_followers %}
                     <a href="{% url 'core:chat_conversation' 0 %}?username={{ follower.username }}" class="flex items-center gap-3 px-6 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                        {% if follower.profile_picture %}
-                        <img src="{{ follower.profile_picture.url }}" alt="{{ follower.username }}" class="w-14 h-14 rounded-full object-cover">
-                        {% else %}
-                        <div class="w-14 h-14 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold">
-                            {{ follower.get_initials }}
+                        <div class="relative">
+                            {% if follower.profile_picture %}
+                            <img src="{{ follower.profile_picture.url }}" alt="{{ follower.username }}" class="w-14 h-14 rounded-full object-cover">
+                            {% else %}
+                            <div class="w-14 h-14 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold">
+                                {{ follower.get_initials }}
+                            </div>
+                            {% endif %}
+                            <!-- Online indicator -->
+                            <div class="online-status-{{ follower.id }} {% if not follower.is_online %}hidden{% endif %} absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full"></div>
                         </div>
-                        {% endif %}
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ follower.username }}</p>
                             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Start a conversation</p>
@@ -47,17 +51,27 @@
                 {% if conversations %}
                     {% for conversation in conversations %}
                     <a href="{% url 'core:chat_conversation' conversation.id %}" 
-                       class="flex items-center gap-3 px-6 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors {% if selected_conversation and selected_conversation.id == conversation.id %}bg-gray-100 dark:bg-gray-700{% endif %}">
-                        {% if conversation.other_participant.profile_picture %}
-                        <img src="{{ conversation.other_participant.profile_picture.url }}" alt="{{ conversation.other_participant.username }}" class="w-14 h-14 rounded-full object-cover">
-                        {% else %}
-                        <div class="w-14 h-14 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold">
-                            {{ conversation.other_participant.get_initials }}
+                       class="flex items-center gap-3 px-6 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                        <div class="relative">
+                            {% if conversation.other_participant.profile_picture %}
+                            <img src="{{ conversation.other_participant.profile_picture.url }}" alt="{{ conversation.other_participant.username }}" class="w-14 h-14 rounded-full object-cover">
+                            {% else %}
+                            <div class="w-14 h-14 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold">
+                                {{ conversation.other_participant.get_initials }}
+                            </div>
+                            {% endif %}
+                            <!-- Online indicator -->
+                            <div class="online-status-{{ conversation.other_participant.id }} {% if not conversation.is_other_online %}hidden{% endif %} absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full"></div>
                         </div>
-                        {% endif %}
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ conversation.other_participant.username }}</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ conversation.last_message.content|default:"Say hi 👋" }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                {% if conversation.last_message %}
+                                    {{ conversation.last_message.decrypted_content|default:conversation.last_message.content|default:"Say hi 👋" }}
+                                {% else %}
+                                    Say hi 👋
+                                {% endif %}
+                            </p>
                         </div>
                     </a>
                     {% endfor %}
@@ -80,50 +94,65 @@
                     <a href="{% url 'core:chat' %}" class="sm:hidden p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors">
                         <i class="fas fa-arrow-left text-gray-600 dark:text-gray-400"></i>
                     </a>
-                    {% if selected_conversation.other_participant.profile_picture %}
-                    <img src="{{ selected_conversation.other_participant.profile_picture.url }}" alt="{{ selected_conversation.other_participant.username }}" class="w-10 h-10 rounded-full object-cover">
+                    {% if selected_conversation.other_participant %}
+                        <div class="relative">
+                            {% if selected_conversation.other_participant.profile_picture %}
+                            <img src="{{ selected_conversation.other_participant.profile_picture.url }}" alt="{{ selected_conversation.other_participant.username }}" class="w-10 h-10 rounded-full object-cover">
+                            {% else %}
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold text-sm">
+                                {{ selected_conversation.other_participant.get_initials }}
+                            </div>
+                            {% endif %}
+                            <!-- Online indicator -->
+                            <div id="online-indicator" class="hidden absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></div>
+                        </div>
+                        <div class="flex-1">
+                            <p class="font-semibold text-gray-900 dark:text-white text-sm">{{ selected_conversation.other_participant.username }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400" id="connection-status">Not active</p>
+                        </div>
                     {% else %}
-                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold text-sm">
-                        {{ selected_conversation.other_participant.get_initials }}
-                    </div>
+                        <div class="flex-1">
+                            <p class="font-semibold text-gray-900 dark:text-white text-sm">Unknown User</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">Conversation unavailable</p>
+                        </div>
                     {% endif %}
-                    <div class="flex-1">
-                        <p class="font-semibold text-gray-900 dark:text-white text-sm">{{ selected_conversation.other_participant.username }}</p>
-                        <p class="text-xs text-gray-500 dark:text-gray-400" id="connection-status">Active now</p>
-                    </div>
-                    <button class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors">
+                    <a href="{% url 'core:profile' selected_conversation.other_participant.username %}" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors" title="View profile">
                         <i class="fas fa-info-circle text-gray-600 dark:text-gray-400"></i>
-                    </button>
+                    </a>
                 </div>
 
                 <!-- Messages -->
-                <div class="flex-1 overflow-y-auto px-4 sm:px-6 py-4 bg-gray-50" id="messages-container">
+                <div class="flex-1 overflow-y-auto px-4 sm:px-6 py-4 bg-white" id="messages-container">
                     <div id="messages-list" class="space-y-2">
                         {% if messages %}
                             {% for message in messages %}
                             <div class="flex items-end gap-2 {% if message.sender == user %}flex-row-reverse{% endif %} group" data-message-id="{{ message.id }}">
                                 {% if message.sender != user %}
-                                <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 text-xs font-semibold flex-shrink-0">
-                                    {{ message.sender.get_initials }}
-                                </div>
+                                    {% if message.sender.profile_picture %}
+                                    <img src="{{ message.sender.profile_picture.url }}" alt="{{ message.sender.username }}" class="w-7 h-7 rounded-full object-cover flex-shrink-0">
+                                    {% else %}
+                                    <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 text-xs font-semibold flex-shrink-0">
+                                        {{ message.sender.get_initials }}
+                                    </div>
+                                    {% endif %}
                                 {% endif %}
                                 <div class="max-w-[60%] relative">
-                                    <div class="{% if message.sender == user %}bg-primary-600 text-gray-600{% else %}bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700{% endif %} rounded-3xl px-4 py-2 shadow-sm">
+                                    <div class="bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 rounded-3xl px-4 py-2 shadow-sm">
                                         {% if message.reply_to %}
-                                        <div class="{% if message.sender == user %}bg-primary-700 border-l-2 border-white{% else %}bg-gray-100 dark:bg-gray-700 border-l-2 border-primary-500{% endif %} rounded-lg px-3 py-2 mb-2 text-xs cursor-pointer hover:opacity-80 transition-opacity" onclick="scrollToMessage({{ message.reply_to.id }})">
+                                        <div class="bg-gray-100 dark:bg-gray-700 border-l-2 border-primary-500 rounded-lg px-3 py-2 mb-2 text-xs cursor-pointer hover:opacity-80 transition-opacity" onclick="scrollToMessage({{ message.reply_to.id }})">
                                             <div class="flex items-center gap-1 mb-0.5">
-                                                <i class="fas fa-reply text-xs {% if message.sender == user %}text-gray-300{% else %}text-primary-500{% endif %}"></i>
-                                                <p class="font-semibold {% if message.sender == user %}text-gray-200{% else %}text-primary-600{% endif %}">{% if message.reply_to.sender == user %}You{% else %}{{ message.reply_to.sender.username }}{% endif %}</p>
+                                                <i class="fas fa-reply text-xs text-primary-500"></i>
+                                                <p class="font-semibold text-primary-600">{% if message.reply_to.sender == user %}You{% else %}{{ message.reply_to.sender.username }}{% endif %}</p>
                                             </div>
                                             {% if message.reply_to.media_file %}
                                                 <div class="flex items-center gap-2">
                                                     <img src="{{ message.reply_to.media_file.url }}" alt="Photo" class="w-10 h-10 rounded object-cover flex-shrink-0">
                                                     {% if message.reply_to.content %}
-                                                        <p class="flex-1 min-w-0 text-xs truncate {% if message.sender == user %}text-gray-300{% else %}text-gray-600 dark:text-gray-400{% endif %}">{{ message.reply_to.content|truncatewords:5 }}</p>
+                                                        <p class="flex-1 min-w-0 text-xs truncate text-gray-600 dark:text-gray-400">{{ message.reply_to.decrypted_content|default:message.reply_to.content|truncatewords:5 }}</p>
                                                     {% endif %}
                                                 </div>
                                             {% else %}
-                                                <p class="{% if message.sender == user %}text-gray-300{% else %}text-gray-600 dark:text-gray-400{% endif %} truncate">{{ message.reply_to.content|truncatewords:10 }}</p>
+                                                <p class="text-gray-600 dark:text-gray-400 truncate">{{ message.reply_to.decrypted_content|default:message.reply_to.content|truncatewords:10 }}</p>
                                             {% endif %}
                                         </div>
                                         {% endif %}
@@ -131,11 +160,11 @@
                                             <img src="{{ message.media_file.url }}" alt="Image" class="max-w-full rounded-lg cursor-pointer mb-2" onclick="window.open('{{ message.media_file.url }}', '_blank')">
                                         {% endif %}
                                         {% if message.content %}
-                                            <p class="text-sm break-words">{{ message.content }}</p>
+                                            <p class="text-sm break-words">{{ message.decrypted_content|default:message.content }}</p>
                                         {% endif %}
                                     </div>
                                     <div class="absolute {% if message.sender == user %}left-0 -translate-x-full{% else %}right-0 translate-x-full{% endif %} top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex {% if message.sender == user %}flex-row-reverse{% else %}flex-row{% endif %} gap-1">
-                                        <button onclick="replyToMessage({{ message.id }}, '{{ message.sender.username }}', '{{ message.content|escapejs }}'{% if message.media_file %}, '{{ message.media_file.url }}'{% endif %})" class="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full" title="Reply">
+                                        <button onclick="replyToMessage({{ message.id }}, '{{ message.sender.username }}', '{{ message.decrypted_content|default:message.content|escapejs }}'{% if message.media_file %}, '{{ message.media_file.url }}'{% endif %})" class="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full" title="Reply">
                                             <i class="fas fa-reply text-gray-500 text-xs"></i>
                                         </button>
                                         {% if message.sender != user %}
@@ -291,13 +320,23 @@
         
         ws.onopen = function() {
             console.log('WebSocket connected');
-            document.getElementById('connection-status').textContent = 'Active now';
         };
         
         ws.onmessage = function(event) {
             const data = JSON.parse(event.data);
             
-            if (data.type === 'chat_message') {
+            if (data.type === 'connection_established') {
+                // Update status based on other user's online status
+                const statusEl = document.getElementById('connection-status');
+                const onlineIndicator = document.getElementById('online-indicator');
+                if (data.other_user_online) {
+                    statusEl.textContent = 'Active now';
+                    onlineIndicator.classList.remove('hidden');
+                } else {
+                    statusEl.textContent = 'Not active';
+                    onlineIndicator.classList.add('hidden');
+                }
+            } else if (data.type === 'chat_message') {
                 // Add message to UI (both own and others for instant display)
                 addMessageToUI(data.message);
                 scrollToBottom();
@@ -309,6 +348,17 @@
                     setTimeout(() => typingIndicator.classList.add('hidden'), 3000);
                 } else {
                     typingIndicator.classList.add('hidden');
+                }
+            } else if (data.type === 'user_status') {
+                // Update user online/offline status
+                const statusEl = document.getElementById('connection-status');
+                const onlineIndicator = document.getElementById('online-indicator');
+                if (data.status === 'online') {
+                    statusEl.textContent = 'Active now';
+                    onlineIndicator.classList.remove('hidden');
+                } else {
+                    statusEl.textContent = 'Not active';
+                    onlineIndicator.classList.add('hidden');
                 }
             }
         };
@@ -349,10 +399,10 @@
         // Build reply context if exists
         let replyContext = '';
         if (message.reply_to) {
-            const replyBgClass = isOwnMessage ? 'bg-primary-700 border-l-2 border-white' : 'bg-gray-100 dark:bg-gray-700 border-l-2 border-primary-500';
-            const replyUsernameClass = isOwnMessage ? 'text-gray-200' : 'text-primary-600';
-            const replyContentClass = isOwnMessage ? 'text-gray-300' : 'text-gray-600 dark:text-gray-400';
-            const replyIconClass = isOwnMessage ? 'text-gray-300' : 'text-primary-500';
+            const replyBgClass = 'bg-gray-100 dark:bg-gray-700 border-l-2 border-primary-500';
+            const replyUsernameClass = 'text-primary-600';
+            const replyContentClass = 'text-gray-600 dark:text-gray-400';
+            const replyIconClass = 'text-primary-500';
             
             let replyContentHtml = '';
             if (message.reply_to.media_file) {
@@ -401,10 +451,20 @@
             </button>
         ` : '';
         
+        // Build avatar HTML for other user
+        let avatarHtml = '';
+        if (!isOwnMessage) {
+            {% if selected_conversation.other_participant.profile_picture %}
+            avatarHtml = '<img src="{{ selected_conversation.other_participant.profile_picture.url }}" alt="{{ selected_conversation.other_participant.username }}" class="w-7 h-7 rounded-full object-cover flex-shrink-0">';
+            {% else %}
+            avatarHtml = '<div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 text-xs font-semibold flex-shrink-0">{{ selected_conversation.other_participant.get_initials }}</div>';
+            {% endif %}
+        }
+        
         messageDiv.innerHTML = `
-            ${!isOwnMessage ? '<div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 text-xs font-semibold flex-shrink-0">{{ selected_conversation.other_participant.get_initials }}</div>' : ''}
+            ${avatarHtml}
             <div class="max-w-[60%] relative">
-                <div class="${isOwnMessage ? 'bg-primary-600 text-gray-600' : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700'} rounded-3xl px-4 py-2 shadow-sm">
+                <div class="bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 rounded-3xl px-4 py-2 shadow-sm">
                     ${replyContext}
                     ${messageContent}
                 </div>
@@ -573,6 +633,33 @@
     
     scrollToBottom();
     
+    // Check online status for all users in sidebar
+    function checkOnlineStatus() {
+        fetch('/api/redis/online-users/')
+            .then(response => response.json())
+            .then(data => {
+                if (data.online_users) {
+                    // Hide all online indicators first
+                    document.querySelectorAll('[class*="online-status-"]').forEach(el => {
+                        el.classList.add('hidden');
+                    });
+                    
+                    // Show indicators for online users
+                    data.online_users.forEach(userId => {
+                        const indicators = document.querySelectorAll(`.online-status-${userId}`);
+                        indicators.forEach(indicator => {
+                            indicator.classList.remove('hidden');
+                        });
+                    });
+                }
+            })
+            .catch(error => console.error('Error checking online status:', error));
+    }
+    
+    // Check online status every 30 seconds
+    checkOnlineStatus();
+    setInterval(checkOnlineStatus, 30000);
+    
     // Track last message count to detect new messages
     let lastMessageCount = document.querySelectorAll('#messages-list > div:not(.flex.items-center.justify-center)').length;
     
@@ -645,8 +732,7 @@
 </script>
 {% endif %}
 
-<!-- Include Report Modal -->
-{% include 'core/partials/report_modal.html' %}
+<!-- Report Modal is already included in base.html -->
 
 <!-- Include html2canvas for screenshot capture -->
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
