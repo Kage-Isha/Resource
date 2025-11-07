@@ -113,6 +113,7 @@ class MessageSerializer(serializers.ModelSerializer):
     """Serializer for Message model"""
     sender = UserSerializer(read_only=True)
     is_own_message = serializers.SerializerMethodField()
+    content = serializers.SerializerMethodField()  # Decrypt content before sending
     
     class Meta:
         model = Message
@@ -121,6 +122,10 @@ class MessageSerializer(serializers.ModelSerializer):
             'created_at', 'is_read', 'read_at', 'is_own_message'
         ]
         read_only_fields = ['id', 'created_at', 'is_read', 'read_at']
+    
+    def get_content(self, obj):
+        """Decrypt message content before sending to API"""
+        return obj.get_content()
     
     def get_is_own_message(self, obj):
         request = self.context.get('request')
@@ -135,12 +140,13 @@ class ConversationSerializer(serializers.ModelSerializer):
     last_message = MessageSerializer(read_only=True)
     other_participant = serializers.SerializerMethodField()
     unread_count = serializers.SerializerMethodField()
+    is_other_online = serializers.SerializerMethodField()
     
     class Meta:
         model = Conversation
         fields = [
             'id', 'participants', 'other_participant', 'last_message',
-            'created_at', 'updated_at', 'unread_count'
+            'created_at', 'updated_at', 'unread_count', 'is_other_online'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
     
@@ -160,6 +166,16 @@ class ConversationSerializer(serializers.ModelSerializer):
                 is_read=False
             ).exclude(sender=request.user).count()
         return 0
+    
+    def get_is_other_online(self, obj):
+        """Check if the other participant is online using Redis"""
+        from .redis_utils import redis_client
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            other_user = obj.get_other_participant(request.user)
+            if other_user:
+                return redis_client.is_user_online(other_user.id)
+        return False
 
 
 class MessageReadReceiptSerializer(serializers.ModelSerializer):

@@ -14,4 +14,6 @@ urlpatterns = [
     path('donations/<int:material_id>/request/', views.request_material_view, name='request'),
     path('donations/<int:material_id>/download/', views.download_pdf_view, name='download'),
     path('donations/<int:material_id>/delete/', views.delete_material_view, name='delete'),
+    path('donations/<int:material_id>/requests/', views.donation_requests_view, name='view_requests'),
+    path('donations/<int:material_id>/edit/', views.donation_edit_view, name='edit'),
 ]

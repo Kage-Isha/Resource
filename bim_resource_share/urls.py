@@ -27,10 +27,19 @@ urlpatterns = [
     path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     
-    # App URLs
+    # API URLs - must come before template URLs to avoid conflicts
+    path('api/auth/', include('accounts.api_urls')),  # Auth API endpoints
+    path('api/news/', include('news.urls')),
+    path('api/admin/', include('accounts.admin_urls')),
+    
+    # App URLs - accounts.urls must come before core.urls
+    # This ensures /profile/edit/ matches before /profile/<username>/
     path('', include('accounts.urls')),
     path('', include('core.urls')),
     path('', include('materials.urls')),
+    
+    # Template-based news URLs
+    path('news/', include('news.template_urls')),
 ]
 
 # Serve media files in development

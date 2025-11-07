@@ -31,13 +31,46 @@ def home_view(request):
 
 
 def about_view(request):
-    """About page"""
-    return render(request, 'core/about.html')
+    """About page with testimonials"""
+    from .models import Testimonial
+    
+    # Get approved testimonials, featured first
+    testimonials = Testimonial.objects.filter(is_approved=True).order_by('-is_featured', 'display_order', '-created_at')[:6]
+    
+    return render(request, 'core/about.html', {
+        'testimonials': testimonials
+    })
 
 
 def contact_view(request):
     """Contact page"""
-    return render(request, 'core/contact.html')
+    from .forms import ContactForm
+    from .models import ContactMessage
+    
+    if request.method == 'POST':
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            # Save the contact message to database
+            contact_message = ContactMessage.objects.create(
+                name=form.cleaned_data['name'],
+                email=form.cleaned_data['email'],
+                subject=form.cleaned_data['subject'],
+                message=form.cleaned_data['message'],
+                user=request.user if request.user.is_authenticated else None
+            )
+            
+            
+            return redirect('core:contact')
+    else:
+        # Pre-fill form with user data if authenticated
+        initial_data = {}
+        if request.user.is_authenticated:
+            initial_data['name'] = request.user.get_full_name() or request.user.username
+            initial_data['email'] = request.user.email
+        
+        form = ContactForm(initial=initial_data)
+    
+    return render(request, 'core/contact.html', {'form': form})
 
 
 def faq_view(request):
@@ -45,98 +78,144 @@ def faq_view(request):
     return render(request, 'core/faq.html')
 
 
-def privacy_view(request):
-    """Privacy policy page"""
-    return render(request, 'core/privacy.html')
 
 
-def terms_view(request):
-    """Terms of service page"""
-    return render(request, 'core/terms.html')
 
 
 @login_required
 def feed_view(request):
     """Feed page showing posts from followed users"""
+    from django.core.paginator import Paginator
+    
     following_ids = UserFollowing.objects.filter(
         user=request.user
     ).values_list('following_user_id', flat=True)
     
+    # Fix N+1 query problem with annotations
+    liked_posts = Like.objects.filter(
+        user=request.user,
+        post=OuterRef('pk')
+    )
+    following_users = UserFollowing.objects.filter(
+        user=request.user,
+        following_user=OuterRef('author')
+    )
+    
     posts = Post.objects.filter(
         author_id__in=following_ids
-    ).select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
+    ).select_related('author').prefetch_related('likes', 'comments').annotate(
+        is_liked=Exists(liked_posts),
+        is_following=Exists(following_users)
+    ).order_by('-created_at')
     
-    # Add is_liked and is_following attributes to each post
-    for post in posts:
-        post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
-        post.is_following = UserFollowing.objects.filter(
-            user=request.user, 
-            following_user=post.author
-        ).exists()
+    # Add pagination
+    paginator = Paginator(posts, 20)  # 20 posts per page
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
     
-    return render(request, 'core/feed.html', {'posts': posts})
+    return render(request, 'core/feed.html', {'page_obj': page_obj, 'posts': page_obj})
 
 
 @login_required
 def explore_view(request):
-    """Explore page showing all posts"""
+    """Explore page with all posts and user search"""
+    from django.core.paginator import Paginator
+    import re
+    
     search_query = request.GET.get('search', '').strip()
-    
-    posts = Post.objects.select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
-    
-    # Add is_liked and is_following attributes to each post
-    for post in posts:
-        post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
-        post.is_following = UserFollowing.objects.filter(
-            user=request.user, 
-            following_user=post.author
-        ).exists()
-    
-    # Pagination
-    paginator = Paginator(posts, 20)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-    
-    # Search users if query provided
     search_results = []
+    
     if search_query:
+        # Sanitize and validate search input
+        if len(search_query) > 100:
+            search_query = search_query[:100]
+        search_query = re.sub(r'[^\w\s@.-]', '', search_query)
+        
+        # Annotate search results with is_following
+        following_subquery = UserFollowing.objects.filter(
+            user=request.user,
+            following_user=OuterRef('pk')
+        )
+        
         search_results = User.objects.filter(
             Q(username__icontains=search_query) | 
             Q(first_name__icontains=search_query) | 
             Q(last_name__icontains=search_query)
-        ).exclude(id=request.user.id)[:10]
-        
-        # Check if current user is following each result
-        for user in search_results:
-            user.is_following = UserFollowing.objects.filter(
-                user=request.user,
-                following_user=user
-            ).exists()
+        ).filter(
+            is_staff=False,
+            is_superuser=False
+        ).exclude(id=request.user.id).annotate(
+            is_following=Exists(following_subquery)
+        )[:20]  # Limit search results
+    
+    # Fix N+1 query problem with annotations
+    liked_posts = Like.objects.filter(
+        user=request.user,
+        post=OuterRef('pk')
+    )
+    following_users = UserFollowing.objects.filter(
+        user=request.user,
+        following_user=OuterRef('author')
+    )
+    
+    posts = Post.objects.select_related('author').prefetch_related('likes', 'comments').annotate(
+        is_liked=Exists(liked_posts),
+        is_following=Exists(following_users)
+    ).order_by('-created_at')
+    
+    # Add pagination
+    paginator = Paginator(posts, 20)  # 20 posts per page
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+    
+    # Get unread notifications count
+    unread_notifications_count = Notification.objects.filter(recipient=request.user, is_read=False).count()
     
     return render(request, 'core/explore.html', {
-        'posts': page_obj,
-        'is_paginated': paginator.num_pages > 1,
         'page_obj': page_obj,
+        'posts': page_obj,
         'search_query': search_query,
-        'search_results': search_results
+        'search_results': search_results,
+        'unread_notifications_count': unread_notifications_count,
     })
 
 
 @login_required
 def profile_view(request, username):
     """User profile page"""
-    profile_user = get_object_or_404(User, username=username)
-    posts = Post.objects.filter(author=profile_user).select_related('author').prefetch_related('likes', 'comments').order_by('-created_at')
+    from django.core.paginator import Paginator
     
-    # Add is_liked attribute to each post
-    for post in posts:
-        post.is_liked = Like.objects.filter(user=request.user, post=post).exists()
+    profile_user = get_object_or_404(User, username=username)
+    
+    # Fix N+1 query problem with annotations
+    liked_posts = Like.objects.filter(
+        user=request.user,
+        post=OuterRef('pk')
+    )
+    
+    following_users = UserFollowing.objects.filter(
+        user=request.user,
+        following_user=OuterRef('author')
+    )
+    
+    posts = Post.objects.filter(
+        author=profile_user
+    ).select_related('author').prefetch_related('likes', 'comments').annotate(
+        is_liked=Exists(liked_posts),
+        is_following=Exists(following_users)
+    ).order_by('-created_at')
+    
+    # Add pagination
+    paginator = Paginator(posts, 20)  # 20 posts per page
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
     
     is_following = UserFollowing.is_following(request.user, profile_user) if profile_user != request.user else False
     
     context = {
         'profile_user': profile_user,
-        'posts': posts,
+        'page_obj': page_obj,
+        'posts': page_obj,
         'posts_count': posts.count(),
         'followers_count': profile_user.followers.count(),
         'following_count': profile_user.following.count(),
@@ -148,13 +227,31 @@ def profile_view(request, username):
 @login_required
 def create_post_view(request):
     """Create a new post"""
+    from django.utils.html import escape
+    import logging
+    logger = logging.getLogger(__name__)
+    
     if request.method == 'POST':
         content = request.POST.get('content', '').strip()
         media_file = request.FILES.get('media_file')
         
+        # Input validation
+        MAX_CONTENT_LENGTH = 5000
+        MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
+        
         if not content and not media_file:
-            messages.error(request, 'Please add some content or media')
             return redirect('core:feed')
+        
+        # Validate content length
+        if content and len(content) > MAX_CONTENT_LENGTH:
+            return redirect('core:feed')
+        
+        # Validate file size
+        if media_file and media_file.size > MAX_FILE_SIZE:
+            return redirect('core:feed')
+        
+        # Sanitize content
+        content = escape(content)
         
         # Determine media type
         media_type = None
@@ -171,7 +268,7 @@ def create_post_view(request):
             media_type=media_type
         )
         
-        messages.success(request, 'Post created successfully!')
+        
         return redirect('core:feed')
     
     return redirect('core:feed')
@@ -184,7 +281,7 @@ def delete_post_view(request, slug):
     
     if request.method == 'POST':
         post.delete()
-        messages.success(request, 'Post deleted successfully!')
+        
     
     return redirect('core:feed')
 
@@ -195,8 +292,40 @@ def like_post_view(request, slug):
     post = get_object_or_404(Post, slug=slug)
     
     if request.method == 'POST':
-        Like.objects.get_or_create(user=request.user, post=post)
-        messages.success(request, 'Post liked!')
+        like, created = Like.objects.get_or_create(user=request.user, post=post)
+        
+        # Broadcast like update via WebSocket
+        try:
+            from channels.layers import get_channel_layer
+            from asgiref.sync import async_to_sync
+            import logging
+            logger = logging.getLogger(__name__)
+            
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    'post_updates',
+                    {
+                        'type': 'post_like_update',
+                        'post_id': post.id,
+                        'like_count': post.like_count,
+                        'user_id': request.user.id,
+                        'action': 'like'
+                    }
+                )
+        except Exception as e:
+            logger.error(f"WebSocket broadcast failed for like: {e}")
+            # Continue - don't fail the request
+        
+        # Return JSON response for AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({
+                'status': 'success',
+                'like_count': post.like_count,
+                'liked': True
+            })
+        
+        
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
 
@@ -208,38 +337,135 @@ def unlike_post_view(request, slug):
     
     if request.method == 'POST':
         Like.objects.filter(user=request.user, post=post).delete()
-        messages.success(request, 'Post unliked!')
+        
+        # Broadcast unlike update via WebSocket
+        try:
+            from channels.layers import get_channel_layer
+            from asgiref.sync import async_to_sync
+            import logging
+            logger = logging.getLogger(__name__)
+            
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    'post_updates',
+                    {
+                        'type': 'post_like_update',
+                        'post_id': post.id,
+                        'like_count': post.like_count,
+                        'user_id': request.user.id,
+                        'action': 'unlike'
+                    }
+                )
+        except Exception as e:
+            logger.error(f"WebSocket broadcast failed for unlike: {e}")
+            # Continue - don't fail the request
+        
+        # Return JSON response for AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({
+                'status': 'success',
+                'like_count': post.like_count,
+                'liked': False
+            })
+        
+        
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
 
 
 @login_required
 def create_comment_view(request, slug):
-    """Create a comment on a post"""
+    """Create a comment or reply on a post"""
     import random
     post = get_object_or_404(Post, slug=slug)
     
     if request.method == 'POST':
         content = request.POST.get('content', '').strip()
+        parent_id = request.POST.get('parent_id', None)
         
         if content:
-            Comment.objects.create(
+            # Create comment or reply
+            comment = Comment.objects.create(
                 author=request.user,
                 post=post,
-                content=content
+                content=content,
+                parent_id=parent_id if parent_id else None
             )
             
-            # Create notification for post author (randomly, like Facebook)
-            # Only notify if commenter is not the post author
-            if request.user != post.author and random.choice([True, False]):
-                from .models import Notification
-                Notification.objects.create(
-                    recipient=post.author,
-                    sender=request.user,
-                    notification_type='comment',
-                    message=f'{request.user.username} commented on your post',
-                    post=post
-                )
+            # Broadcast comment update via WebSocket
+            try:
+                from channels.layers import get_channel_layer
+                from asgiref.sync import async_to_sync
+                import logging
+                logger = logging.getLogger(__name__)
+                
+                channel_layer = get_channel_layer()
+                if channel_layer:
+                    async_to_sync(channel_layer.group_send)(
+                        'post_updates',
+                        {
+                            'type': 'post_comment_update',
+                            'post_id': post.id,
+                            'comment_count': post.comment_count,
+                            'comment': {
+                                'id': comment.id,
+                                'content': comment.content,
+                                'author_username': comment.author.username,
+                                'author_id': comment.author.id,
+                                'created_at': comment.created_at.isoformat(),
+                                'parent_id': parent_id,
+                            }
+                        }
+                    )
+            except Exception as e:
+                logger.error(f"WebSocket broadcast failed for comment: {e}")
+                # Continue - don't fail the request
+            
+            # Create notifications
+            from .models import Notification
+            
+            if parent_id:
+                # This is a reply - notify the parent comment author
+                try:
+                    parent_comment = Comment.objects.get(id=parent_id)
+                    if request.user != parent_comment.author:
+                        Notification.objects.create(
+                            recipient=parent_comment.author,
+                            sender=request.user,
+                            notification_type='reply',
+                            message=f'{request.user.username} replied to your comment',
+                            post=post,
+                            comment=comment
+                        )
+                except Comment.DoesNotExist:
+                    pass
+            else:
+                # This is a top-level comment - notify post author
+                if request.user != post.author:
+                    Notification.objects.create(
+                        recipient=post.author,
+                        sender=request.user,
+                        notification_type='comment',
+                        message=f'{request.user.username} commented on your post',
+                        post=post,
+                        comment=comment
+                    )
+            
+            # Return JSON response for AJAX requests
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+                return JsonResponse({
+                    'status': 'success',
+                    'comment_count': post.comment_count,
+                    'comment': {
+                        'id': comment.id,
+                        'content': comment.content,
+                        'author_username': comment.author.username,
+                        'author_id': comment.author.id,
+                        'created_at': comment.created_at.isoformat(),
+                        'parent_id': parent_id,
+                    }
+                })
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
 
@@ -251,7 +477,7 @@ def delete_comment_view(request, comment_id):
     
     if request.method == 'POST':
         comment.delete()
-        messages.success(request, 'Comment deleted!')
+        
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
 
@@ -270,6 +496,15 @@ def follow_user_view(request, username):
         # Create notification for the followed user (only for follows, not messages)
         if created:
             from .models import Notification
+            # Delete any existing unread follow notifications from this user to prevent duplicates
+            Notification.objects.filter(
+                recipient=user_to_follow,
+                sender=request.user,
+                notification_type='follow',
+                is_read=False
+            ).delete()
+            
+            # Create new notification
             Notification.objects.create(
                 recipient=user_to_follow,
                 sender=request.user,
@@ -277,9 +512,21 @@ def follow_user_view(request, username):
                 message=f'{request.user.username} started following you'
             )
         
-        messages.success(request, f'You are now following {username}!')
+        # Return JSON for AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({
+                'status': 'success',
+                'message': f'You are now following {username}!',
+                'following': True
+            })
+        
+        
     
-    return redirect(request.META.get('HTTP_REFERER', 'core:profile', args=[username]))
+    # Redirect back to the previous page or profile
+    referer = request.META.get('HTTP_REFERER')
+    if referer:
+        return redirect(referer)
+    return redirect('core:profile', username=username)
 
 
 @login_required
@@ -292,20 +539,60 @@ def unfollow_user_view(request, username):
             user=request.user,
             following_user=user_to_unfollow
         ).delete()
-        messages.success(request, f'You unfollowed {username}!')
+        
+        # Return JSON for AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({
+                'status': 'success',
+                'message': f'You unfollowed {username}!',
+                'following': False
+            })
+        
+        
     
-    return redirect(request.META.get('HTTP_REFERER', 'core:profile', args=[username]))
+    # Redirect back to the previous page or profile
+    referer = request.META.get('HTTP_REFERER')
+    if referer:
+        return redirect(referer)
+    return redirect('core:profile', username=username)
 
 
 @login_required
 def notifications_view(request):
-    """View all notifications for the current user"""
-    notifications = Notification.objects.filter(
+    """View all notifications for the current user with pagination"""
+    page = int(request.GET.get('page', 1))
+    per_page = 6
+    
+    all_notifications = Notification.objects.filter(
         recipient=request.user
-    ).select_related('sender', 'post', 'comment').order_by('-created_at')[:50]
+    ).select_related('sender', 'post', 'comment').order_by('-created_at')
+    
+    # Deduplicate follow notifications - keep only the most recent from each sender
+    seen_follows = set()
+    notifications = []
+    
+    for notification in all_notifications:
+        if notification.notification_type == 'follow' and notification.sender:
+            # Create a unique key for this follow notification
+            follow_key = (notification.sender.id, notification.notification_type)
+            
+            if follow_key not in seen_follows:
+                seen_follows.add(follow_key)
+                notifications.append(notification)
+        else:
+            # Include all non-follow notifications
+            notifications.append(notification)
+    
+    # Calculate pagination
+    total_notifications = len(notifications)
+    start_index = (page - 1) * per_page
+    end_index = start_index + per_page
+    paginated_notifications = notifications[start_index:end_index]
+    
+    has_more = end_index < total_notifications
     
     # Check if user is following back the sender for follow notifications
-    for notification in notifications:
+    for notification in paginated_notifications:
         if notification.notification_type == 'follow' and notification.sender:
             notification.is_following_back = UserFollowing.objects.filter(
                 user=request.user,
@@ -315,7 +602,24 @@ def notifications_view(request):
     # Mark all as read when viewing
     Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
     
-    return render(request, 'core/notifications.html', {'notifications': notifications})
+    # AJAX request for load more
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        from django.template.loader import render_to_string
+        html = render_to_string('core/partials/notification_items.html', {
+            'notifications': paginated_notifications,
+            'request': request
+        })
+        return JsonResponse({
+            'html': html,
+            'has_more': has_more,
+            'next_page': page + 1
+        })
+    
+    return render(request, 'core/notifications.html', {
+        'notifications': paginated_notifications,
+        'has_more': has_more,
+        'current_page': page
+    })
 
 
 @login_required
@@ -326,11 +630,12 @@ def mark_notification_read(request, notification_id):
     return JsonResponse({'status': 'success'})
 
 
-@login_required
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def get_unread_notifications_count(request):
     """Get count of unread notifications"""
     count = Notification.objects.filter(recipient=request.user, is_read=False).count()
-    return JsonResponse({'count': count})
+    return Response({'count': count})
 
 
 @login_required
@@ -384,13 +689,70 @@ def following_list_view(request, username):
 @login_required
 def chat_view(request):
     """Chat page showing all conversations and mutual followers"""
-    conversations = Conversation.objects.filter(
+    from .material_models import MaterialRequest
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    # Get all conversations for the user
+    all_conversations = Conversation.objects.filter(
         participants=request.user
     ).prefetch_related('participants', 'last_message').order_by('-updated_at')
     
-    # Add other_participant to each conversation
+    # Filter out temporary material request conversations
+    # Only show conversations that are NOT associated with material requests
+    material_request_conversation_ids = set(MaterialRequest.objects.filter(
+        conversation__isnull=False
+    ).values_list('conversation_id', flat=True))
+    
+    # Exclude material request conversations and set other_participant for all
+    # Also deduplicate conversations - only keep the most recent one per user pair
+    conversations = []
+    seen_user_pairs = set()
+    
+    for conv in all_conversations:
+        if conv.id not in material_request_conversation_ids:
+            # Always set other_participant (even if None) to avoid template errors
+            try:
+                conv.other_participant = conv.participants.exclude(id=request.user.id).first()
+            except Exception as e:
+                logger.error(f"Conv {conv.id}: Error setting other_participant: {e}")
+                conv.other_participant = None
+            
+            # Create a unique identifier for this user pair (sorted to avoid duplicates)
+            if conv.other_participant:
+                user_pair = tuple(sorted([request.user.id, conv.other_participant.id]))
+                
+                # Only add if we haven't seen this user pair before
+                if user_pair not in seen_user_pairs:
+                    seen_user_pairs.add(user_pair)
+                    conversations.append(conv)
+            else:
+                conversations.append(conv)
+    
+    # Filter out conversations with non-mutual followers
+    from .redis_utils import redis_client
+    
+    valid_conversations = []
     for conv in conversations:
-        conv.other_participant = conv.participants.exclude(id=request.user.id).first()
+        try:
+            # Only show conversations with mutual followers
+            if conv.other_participant and UserFollowing.are_mutual_followers(request.user, conv.other_participant):
+                # Decrypt last message content for display
+                if conv.last_message:
+                    try:
+                        conv.last_message.decrypted_content = conv.last_message.get_content()
+                    except Exception:
+                        conv.last_message.decrypted_content = "Message unavailable"
+                
+                # Check if other participant is online
+                conv.is_other_online = redis_client.is_user_online(conv.other_participant.id)
+                
+                valid_conversations.append(conv)
+        except Exception as e:
+            logger.warning(f"Error processing conversation {conv.id}: {e}")
+            continue
+    
+    conversations = valid_conversations
     
     # Get mutual followers (users who follow each other)
     # Users that the current user follows
@@ -402,14 +764,20 @@ def chat_view(request):
         following__following_user=request.user
     ).exclude(id=request.user.id).distinct()
     
-    # Check if conversation exists with each mutual follower
+    # Check if REGULAR (non-material-request) conversation exists with each mutual follower
     conversation_user_ids = set()
     for conv in conversations:
         if conv.other_participant:
             conversation_user_ids.add(conv.other_participant.id)
     
-    # Filter out users who already have conversations
-    available_mutual_followers = [user for user in mutual_followers if user.id not in conversation_user_ids]
+    # Filter out users who already have REGULAR conversations
+    # (Material request conversations don't count)
+    available_mutual_followers = []
+    for user in mutual_followers:
+        if user.id not in conversation_user_ids:
+            # Check if user is online
+            user.is_online = redis_client.is_user_online(user.id)
+            available_mutual_followers.append(user)
     
     return render(request, 'core/chat.html', {
         'conversations': conversations,
@@ -420,6 +788,10 @@ def chat_view(request):
 @login_required
 def chat_conversation_view(request, conversation_id):
     """Chat page for a specific conversation"""
+    from .material_models import MaterialRequest
+    import logging
+    logger = logging.getLogger(__name__)
+    
     # Handle new conversation creation
     if conversation_id == 0:
         username = request.GET.get('username')
@@ -430,22 +802,60 @@ def chat_conversation_view(request, conversation_id):
                 conversation, created = Conversation.get_or_create_conversation(request.user, other_user)
                 if conversation:
                     return redirect('core:chat_conversation', conversation_id=conversation.id)
-            messages.error(request, 'You can only chat with mutual followers')
+            
             return redirect('core:chat')
     
-    conversation = get_object_or_404(Conversation, id=conversation_id)
+    conversation = get_object_or_404(Conversation.objects.prefetch_related('participants'), id=conversation_id)
+    
+    # Check if this is a temporary material request conversation
+    is_material_request_chat = MaterialRequest.objects.filter(conversation=conversation).exists()
+    if is_material_request_chat:
+        
+        return redirect('core:chat')
     
     if not conversation.can_user_access(request.user):
-        messages.error(request, 'You do not have access to this conversation')
+        
         return redirect('core:chat')
+    
+    # Check if users are still mutual followers
+    other_participant = conversation.participants.exclude(id=request.user.id).first()
+    
+    # Debug logging
+    logger.info(f"Conversation {conversation_id}: other_participant = {other_participant}")
+    logger.info(f"Conversation participants count: {conversation.participants.count()}")
+    
+    if other_participant and not UserFollowing.are_mutual_followers(request.user, other_participant):
+        
+        return redirect('core:chat')
+    
+    # Set other_participant on the selected conversation for template access
+    conversation.other_participant = other_participant
+    
+    # Get all conversations excluding material request chats
+    material_request_conversation_ids = MaterialRequest.objects.filter(
+        conversation__isnull=False
+    ).values_list('conversation_id', flat=True)
     
     conversations = Conversation.objects.filter(
         participants=request.user
-    ).prefetch_related('participants', 'last_message').order_by('-updated_at')
+    ).exclude(id__in=material_request_conversation_ids).prefetch_related('participants', 'last_message').order_by('-updated_at')
     
-    # Add other_participant to each conversation
+    # Add other_participant to each conversation and filter out non-mutual followers
+    valid_conversations = []
     for conv in conversations:
-        conv.other_participant = conv.participants.exclude(id=request.user.id).first()
+        try:
+            conv.other_participant = conv.participants.exclude(id=request.user.id).first()
+            # Only show conversations with mutual followers
+            if conv.other_participant and UserFollowing.are_mutual_followers(request.user, conv.other_participant):
+                # Decrypt last message content for display in sidebar
+                if conv.last_message:
+                    conv.last_message.decrypted_content = conv.last_message.get_content()
+                valid_conversations.append(conv)
+        except Exception as e:
+            logger.warning(f"Error processing conversation {conv.id} in detail view: {e}")
+            continue
+    
+    conversations = valid_conversations
     
     # Get mutual followers for sidebar
     following_ids = UserFollowing.objects.filter(user=request.user).values_list('following_user_id', flat=True)
@@ -464,7 +874,13 @@ def chat_conversation_view(request, conversation_id):
     # Get messages for selected conversation
     messages_list = Message.objects.filter(
         conversation=conversation
-    ).select_related('sender').order_by('created_at')
+    ).select_related('sender', 'reply_to__sender').order_by('created_at')
+    
+    # Decrypt message content for template rendering
+    for message in messages_list:
+        message.decrypted_content = message.get_content()
+        if message.reply_to:
+            message.reply_to.decrypted_content = message.reply_to.get_content()
     
     # Mark messages as read
     Message.objects.filter(
@@ -486,35 +902,82 @@ def chat_conversation_view(request, conversation_id):
 def send_message_http(request, conversation_id):
     """HTTP endpoint to send a message"""
     if request.method == 'POST':
-        import json
         try:
-            data = json.loads(request.body)
-            content = data.get('content', '').strip()
-            
-            if not content:
-                return JsonResponse({'status': 'error', 'message': 'Message cannot be empty'}, status=400)
-            
             conversation = get_object_or_404(Conversation, id=conversation_id)
             
             if not conversation.can_user_access(request.user):
                 return JsonResponse({'status': 'error', 'message': 'Access denied'}, status=403)
             
-            message = Message.objects.create(
-                conversation=conversation,
-                sender=request.user,
-                content=content
-            )
+            # Check if there's a file upload
+            media_file = request.FILES.get('media_file')
+            reply_to_id = request.POST.get('reply_to_id') or request.POST.get('reply_to')
+            
+            # Get reply_to message if provided
+            reply_to_message = None
+            if reply_to_id:
+                try:
+                    reply_to_message = Message.objects.get(id=reply_to_id, conversation=conversation)
+                except Message.DoesNotExist:
+                    pass
+            
+            if media_file:
+                # Handle file upload (FormData)
+                content = request.POST.get('content', '').strip()
+                
+                message = Message.objects.create(
+                    conversation=conversation,
+                    sender=request.user,
+                    content=content or '',
+                    media_file=media_file,
+                    reply_to=reply_to_message
+                )
+            else:
+                # Handle JSON (text-only message)
+                import json
+                try:
+                    data = json.loads(request.body)
+                    content = data.get('content', '').strip()
+                    if not reply_to_id:
+                        reply_to_id = data.get('reply_to_id') or data.get('reply_to')
+                        if reply_to_id:
+                            try:
+                                reply_to_message = Message.objects.get(id=reply_to_id, conversation=conversation)
+                            except Message.DoesNotExist:
+                                pass
+                except:
+                    # Fallback to POST data
+                    content = request.POST.get('content', '').strip()
+                
+                if not content:
+                    return JsonResponse({'status': 'error', 'message': 'Message cannot be empty'}, status=400)
+                
+                message = Message.objects.create(
+                    conversation=conversation,
+                    sender=request.user,
+                    content=content,
+                    reply_to=reply_to_message
+                )
             
             return JsonResponse({
                 'status': 'success',
                 'message': {
                     'id': message.id,
-                    'content': message.content,
+                    'content': message.get_content(),  # Decrypt message content
                     'sender_id': message.sender.id,
+                    'sender_name': message.sender.username,
+                    'media_file': message.media_file.url if message.media_file else None,
                     'created_at': message.created_at.isoformat(),
+                    'reply_to': {
+                        'id': message.reply_to.id,
+                        'content': message.reply_to.get_content(),  # Decrypt reply content
+                        'sender_name': message.reply_to.sender.username,
+                        'media_file': message.reply_to.media_file.url if message.reply_to.media_file else None,
+                    } if message.reply_to else None,
                 }
             })
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
     
     return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=405)
@@ -566,7 +1029,7 @@ def follow_user(request, username):
         )
 
 
-@api_view(['DELETE'])
+@api_view(['POST', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def unfollow_user(request, username):
     """Unfollow a user"""
@@ -697,9 +1160,17 @@ def get_mutual_followers(request):
 @permission_classes([IsAuthenticated])
 def get_conversations(request):
     """Get all conversations for the current user"""
+    from .material_models import MaterialRequest
+    
+    # Get all conversations excluding ACTIVE temporary material request chats
+    active_material_request_conversation_ids = MaterialRequest.objects.filter(
+        conversation__isnull=False,
+        chat_active=True  # Only exclude active temporary chats
+    ).values_list('conversation_id', flat=True)
+    
     conversations = Conversation.objects.filter(
         participants=request.user
-    ).prefetch_related('participants', 'last_message')
+    ).exclude(id__in=active_material_request_conversation_ids).prefetch_related('participants', 'last_message')
     
     serializer = ConversationSerializer(
         conversations, 
@@ -772,17 +1243,27 @@ def get_conversation_messages(request, conversation_id):
                 status=status.HTTP_403_FORBIDDEN
             )
         
-        # Get all messages
+        # Get all messages with reply_to relationship
         messages_list = Message.objects.filter(
             conversation=conversation
-        ).select_related('sender').order_by('created_at')
+        ).select_related('sender', 'reply_to__sender').order_by('created_at')
         
-        # Return simple JSON format for easy parsing
+        # Return enhanced JSON format with sender name and is_own flag
         messages_data = [{
             'id': msg.id,
-            'content': msg.content,
+            'content': msg.get_content(),  # Decrypt message content
             'sender_id': msg.sender.id,
-            'created_at': msg.created_at.isoformat(),
+            'sender_name': msg.sender.username,
+            'is_own': msg.sender.id == request.user.id,
+            'created_at': msg.created_at.strftime('%b %d, %I:%M %p'),
+            'is_read': msg.is_read,
+            'media_file': msg.media_file.url if msg.media_file else None,
+            'reply_to': {
+                'id': msg.reply_to.id,
+                'content': msg.reply_to.get_content(),  # Decrypt reply content
+                'sender_name': msg.reply_to.sender.username,
+                'media_file': msg.reply_to.media_file.url if msg.reply_to.media_file else None,
+            } if msg.reply_to else None,
         } for msg in messages_list]
         
         return Response({
@@ -828,6 +1309,7 @@ def send_message(request, conversation_id):
         serializer = MessageSerializer(message, context={'request': request})
         
         return Response({
+            'success': True,
             'message': serializer.data
         }, status=status.HTTP_201_CREATED)
         
@@ -887,6 +1369,58 @@ def get_unread_count(request):
     return Response({
         'unread_count': unread_count
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_post_stats(request):
+    """Get like and comment counts for multiple posts"""
+    post_ids = request.GET.get('ids', '').split(',')
+    post_ids = [int(pid) for pid in post_ids if pid.strip().isdigit()]
+    
+    if not post_ids:
+        return Response({'posts': []})
+    
+    posts = Post.objects.filter(id__in=post_ids).annotate(
+        like_count_db=Count('likes', distinct=True),
+        comment_count_db=Count('comments', distinct=True)
+    ).values('id', 'like_count_db', 'comment_count_db')
+    
+    result = [{
+        'id': post['id'],
+        'like_count': post['like_count_db'],
+        'comment_count': post['comment_count_db']
+    } for post in posts]
+    
+    return Response({'posts': result})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def search_suggestions(request):
+    """Get user search suggestions for autocomplete - search by username only (exclude admins)"""
+    query = request.GET.get('q', '').strip().lower()
+    
+    if len(query) < 1:
+        return Response({'users': []})
+    
+    # Search users by username only (case-insensitive, starts with query)
+    # Exclude current user, staff admins, and superadmins
+    users = User.objects.filter(
+        username__istartswith=query,
+        is_staff=False,
+        is_superuser=False
+    ).exclude(id=request.user.id).order_by('username')[:10]
+    
+    result = [{
+        'id': user.id,
+        'username': user.username,
+        'full_name': user.get_full_name() or user.username,
+        'initials': user.get_initials(),
+        'profile_picture': user.profile_picture.url if user.profile_picture else None,
+    } for user in users]
+    
+    return Response({'users': result})
 
 
 # ============= Post Views =============

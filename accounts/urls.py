@@ -17,6 +17,7 @@ urlpatterns = [
     path('login/', custom_login, name='login'),
     path('logout/', custom_logout, name='logout'),
     path('signup/', SignUpView.as_view(), name='signup'),
+    path('signup/profile/', views.signup_profile_view, name='signup_profile'),
     
     # Profile URLs
     path('profile/', profile_redirect, name='profile_redirect'),

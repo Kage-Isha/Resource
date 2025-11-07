@@ -4,6 +4,7 @@
 {% block title %}{{ profile_user.username }} - Profile{% endblock %}
 
 {% block content %}
+{% csrf_token %}
 <div class="max-w-4xl mx-auto px-4 py-8">
     <!-- Profile Header -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-8 mb-6">
@@ -12,22 +13,40 @@
             {% if profile_user.profile_picture %}
                 <img src="{{ profile_user.profile_picture.url }}" alt="{{ profile_user.username }}" class="w-32 h-32 rounded-full object-cover">
             {% else %}
-                <div class="w-32 h-32 rounded-full bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center text-white text-4xl font-bold">
+                <div class="w-32 h-32 rounded-full bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center text-gray-600 text-4xl font-bold">
                     {{ profile_user.get_initials }}
                 </div>
             {% endif %}
 
             <!-- Profile Info -->
-            <div class="flex-1 text-center md:text-left">
+            <div class="flex-1 text-center md:text-left" data-testid="profile-header">
                 <div class="flex items-center justify-center md:justify-start gap-4 mb-2">
                     <h1 class="text-3xl font-bold text-gray-900 dark:text-white">{{ profile_user.username }}</h1>
+                    
+                    <!-- Flagged User Badge -->
+                    {% if profile_user.report_count >= 3 %}
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400" title="This user has {{ profile_user.report_count }} verified reports" data-testid="flagged-badge">
+                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                        Flagged
+                    </span>
+                    {% endif %}
+                    
                     {% if profile_user != user %}
-                    <form method="post" action="{% if is_following %}{% url 'core:unfollow_user' profile_user.username %}{% else %}{% url 'core:follow_user' profile_user.username %}{% endif %}">
-                        {% csrf_token %}
-                        <button type="submit" class="{% if is_following %}bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300{% else %}bg-primary-600 text-white{% endif %} px-4 py-2 rounded-lg font-medium hover:opacity-90 transition">
-                            {% if is_following %}Following{% else %}Follow{% endif %}
-                        </button>
-                    </form>
+                    <button 
+                        id="follow-btn"
+                        data-username="{{ profile_user.username }}"
+                        data-following="{{ is_following|yesno:'true,false' }}"
+                        class="follow-btn {% if is_following %}bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300{% else %}bg-primary-600 text-white{% endif %} px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-all duration-200 disabled:opacity-50">
+                        <span class="btn-text">{% if is_following %}Following{% else %}Follow{% endif %}</span>
+                    </button>
+                    
+                    <!-- Report Profile Button -->
+                    <button onclick="openReportModal('profile', null, '{{ profile_user.username }}')" 
+                            class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-all"
+                            title="Report this profile"
+                            data-testid="report-profile-button">
+                        <i class="fas fa-flag text-gray-500 dark:text-gray-400"></i>
+                    </button>
                     {% endif %}
                 </div>
                 
@@ -55,7 +74,7 @@
                         <p class="text-sm text-gray-600 dark:text-gray-400">Posts</p>
                     </div>
                     <div class="text-center">
-                        <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ followers_count }}</p>
+                        <p class="text-2xl font-bold text-gray-900 dark:text-white followers-count">{{ followers_count }}</p>
                         <p class="text-sm text-gray-600 dark:text-gray-400">Followers</p>
                     </div>
                     <div class="text-center">
@@ -66,7 +85,34 @@
                         <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ profile_user.successful_donations_count|default:0 }}</p>
                         <p class="text-sm text-gray-600 dark:text-gray-400">Donations</p>
                     </div>
+                    {% if profile_user.report_count > 0 %}
+                    <div class="text-center">
+                        <p class="text-2xl font-bold text-red-600 dark:text-red-400" data-testid="report-count">{{ profile_user.report_count }}</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Reports</p>
+                    </div>
+                    {% endif %}
                 </div>
+
+                <!-- Action Buttons (only for own profile) -->
+                {% if user == profile_user %}
+                <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700 flex flex-wrap gap-3 justify-center md:justify-start">
+                    <a href="{% url 'accounts:location_edit' %}" 
+                       class="inline-flex items-center px-4 py-2 border-2 border-gray-400 dark:border-gray-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                        <i class="fas fa-map-marker-alt mr-2"></i>
+                        Update Location
+                    </a>
+                    <a href="{% url 'accounts:password_change' %}" 
+                       class="inline-flex items-center px-4 py-2 border-2 border-gray-400 dark:border-gray-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                        <i class="fas fa-key mr-2"></i>
+                        Change Password
+                    </a>
+                    <a href="{% url 'accounts:delete_account' %}" 
+                       class="inline-flex items-center px-4 py-2 border-2 border-red-500 dark:border-red-500 rounded-md shadow-sm text-sm font-medium text-red-700 dark:text-red-400 bg-white dark:bg-gray-700 hover:bg-red-50 dark:hover:bg-red-900/20">
+                        <i class="fas fa-trash mr-2"></i>
+                        Delete Account
+                    </a>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -88,4 +134,103 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const followBtn = document.getElementById('follow-btn');
+    
+    if (followBtn) {
+        followBtn.addEventListener('click', async function() {
+            const username = this.dataset.username;
+            const isFollowing = this.dataset.following === 'true';
+            const url = isFollowing 
+                ? `/api/users/${username}/unfollow/`
+                : `/api/users/${username}/follow/`;
+            
+            // Disable button during request
+            followBtn.disabled = true;
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || getCookie('csrftoken'),
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    // Update button state
+                    const btnText = followBtn.querySelector('.btn-text');
+                    if (data.following) {
+                        followBtn.dataset.following = 'true';
+                        followBtn.className = 'follow-btn bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-all duration-200 disabled:opacity-50';
+                        btnText.textContent = 'Following';
+                    } else {
+                        followBtn.dataset.following = 'false';
+                        followBtn.className = 'follow-btn bg-primary-600 text-white px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-all duration-200 disabled:opacity-50';
+                        btnText.textContent = 'Follow';
+                    }
+                    
+                    // Update followers count
+                    const followersCount = document.querySelector('.followers-count');
+                    if (followersCount && data.followers_count !== undefined) {
+                        followersCount.textContent = data.followers_count;
+                    }
+                    
+                    // Show success message (optional)
+                    if (data.message) {
+                        showToast(data.message, 'success');
+                    }
+                } else {
+                    const data = await response.json();
+                    showToast(data.error || 'An error occurred', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Network error. Please try again.', 'error');
+            } finally {
+                followBtn.disabled = false;
+            }
+        });
+    }
+    
+    // Helper function to get CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    // Toast notification function
+    function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white z-50 transform transition-all duration-300 ${
+            type === 'success' ? 'bg-green-500' : 'bg-red-500'
+        }`;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+});
+</script>
 {% endblock %}

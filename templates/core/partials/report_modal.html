@@ -1,0 +1,356 @@
+{% load static %}
+
+<!-- Report Modal -->
+<div id="reportModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4" data-testid="report-modal">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <!-- Modal Header -->
+        <div class="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4 flex items-center justify-between">
+            <h3 class="text-xl font-bold text-gray-900 dark:text-white">Report Content</h3>
+            <button onclick="closeReportModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+
+        <!-- Modal Body -->
+        <form id="reportForm" enctype="multipart/form-data" class="p-6 space-y-5">
+            {% csrf_token %}
+            
+            <!-- Report Type (Hidden) -->
+            <input type="hidden" id="reportType" name="report_type">
+            <input type="hidden" id="reportItemId" name="item_id">
+            <input type="hidden" id="reportedUsername" name="reported_username">
+            
+            <!-- Report Info -->
+            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                <div class="flex items-start gap-3">
+                    <i class="fas fa-info-circle text-blue-600 dark:text-blue-400 mt-0.5"></i>
+                    <div class="text-sm text-blue-800 dark:text-blue-300">
+                        <p class="font-semibold mb-1">Reporting: <span id="reportTargetDisplay"></span></p>
+                        <p class="text-xs">Your report will be reviewed by our moderation team. False reports may affect your account standing.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reason Selection -->
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Reason for Report <span class="text-red-500">*</span>
+                </label>
+                <select name="reason" id="reportReason" required 
+                        class="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                        data-testid="report-reason">
+                    <option value="">Select a reason...</option>
+                    <option value="spam">🚫 Spam or Misleading</option>
+                    <option value="harassment">😠 Harassment or Bullying</option>
+                    <option value="hate_speech">⚠️ Hate Speech</option>
+                    <option value="violence">🔪 Violence or Dangerous Content</option>
+                    <option value="nudity">🔞 Nudity or Sexual Content</option>
+                    <option value="false_info">❌ False Information</option>
+                    <option value="intellectual_property">©️ Intellectual Property Violation</option>
+                    <option value="impersonation">👤 Impersonation</option>
+                    <option value="other">📝 Other</option>
+                </select>
+            </div>
+
+            <!-- Description -->
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Description <span class="text-red-500">*</span>
+                </label>
+                <textarea name="description" id="reportDescription" required rows="4"
+                          placeholder="Please provide details about why you're reporting this content..."
+                          class="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                          data-testid="report-description"></textarea>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Minimum 10 characters</p>
+            </div>
+
+            <!-- Message Text (for message reports) -->
+            <div id="messageTextContainer" class="hidden">
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Message Content (Optional)
+                </label>
+                <textarea name="reported_message_text" id="reportMessageText" rows="3"
+                          placeholder="Copy the message content here for context..."
+                          class="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"></textarea>
+            </div>
+
+            <!-- Screenshot Preview (Auto-captured) -->
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Screenshot Evidence <span class="text-red-500">*</span>
+                </label>
+                <div class="border-2 border-gray-300 dark:border-gray-600 rounded-lg p-4 bg-gray-50 dark:bg-gray-900/20">
+                    <div id="screenshotPreview">
+                        <img id="screenshotImage" src="" alt="Auto-captured screenshot" class="w-full rounded-lg mb-2">
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-gray-600 dark:text-gray-400">
+                                <i class="fas fa-check-circle text-green-600"></i> Screenshot captured automatically
+                            </span>
+                            <button type="button" onclick="retakeScreenshot()" 
+                                    class="text-primary-600 hover:text-primary-700 font-medium">
+                                <i class="fas fa-redo"></i> Retake
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    <i class="fas fa-info-circle"></i> Screenshot was automatically captured when you opened this form
+                </p>
+                <input type="hidden" name="screenshot" id="reportScreenshot" required data-testid="report-screenshot">
+            </div>
+
+            <!-- Submit Button -->
+            <div class="flex gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+                <button type="button" onclick="closeReportModal()"
+                        class="flex-1 px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                    Cancel
+                </button>
+                <button type="submit" id="submitReportBtn"
+                        class="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+                        data-testid="submit-report">
+                    <i class="fas fa-flag"></i>
+                    <span>Submit Report</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let currentReportType = null;
+let currentItemId = null;
+let currentReportedUser = null;
+let capturedScreenshot = null;
+
+async function captureScreenshot() {
+    try {
+        // Use html2canvas to capture the current page
+        const canvas = await html2canvas(document.body, {
+            allowTaint: true,
+            useCORS: true,
+            scrollY: -window.scrollY,
+            scrollX: -window.scrollX,
+            windowWidth: document.documentElement.scrollWidth,
+            windowHeight: document.documentElement.scrollHeight
+        });
+        
+        // Convert canvas to blob
+        return new Promise((resolve) => {
+            canvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                resolve({ blob, url });
+            }, 'image/png');
+        });
+    } catch (error) {
+        console.error('Error capturing screenshot:', error);
+        return null;
+    }
+}
+
+async function openReportModal(type, itemId, reportedUsername) {
+    currentReportType = type;
+    currentItemId = itemId;
+    currentReportedUser = reportedUsername;
+    
+    // Capture screenshot before opening modal
+    const screenshot = await captureScreenshot();
+    
+    if (screenshot) {
+        capturedScreenshot = screenshot.blob;
+        document.getElementById('screenshotImage').src = screenshot.url;
+    } else {
+        alert('Failed to capture screenshot. Please try again.');
+        return;
+    }
+    
+    // Set form values
+    document.getElementById('reportType').value = type;
+    document.getElementById('reportItemId').value = itemId;
+    document.getElementById('reportedUsername').value = reportedUsername;
+    
+    // Update display text
+    let displayText = '';
+    if (type === 'post') {
+        displayText = `Post by @${reportedUsername}`;
+    } else if (type === 'message') {
+        displayText = `Message from @${reportedUsername}`;
+        document.getElementById('messageTextContainer').classList.remove('hidden');
+    } else if (type === 'profile') {
+        displayText = `Profile of @${reportedUsername}`;
+    }
+    document.getElementById('reportTargetDisplay').textContent = displayText;
+    
+    // Show modal
+    const modal = document.getElementById('reportModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+}
+
+async function retakeScreenshot() {
+    const screenshot = await captureScreenshot();
+    if (screenshot) {
+        capturedScreenshot = screenshot.blob;
+        document.getElementById('screenshotImage').src = screenshot.url;
+    }
+}
+
+function closeReportModal() {
+    const modal = document.getElementById('reportModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.style.overflow = 'auto';
+    
+    // Reset form
+    document.getElementById('reportForm').reset();
+    document.getElementById('messageTextContainer').classList.add('hidden');
+    
+    // Clear screenshot and revoke object URL to prevent memory leak
+    const screenshotImg = document.getElementById('screenshotImage');
+    if (screenshotImg.src && screenshotImg.src.startsWith('blob:')) {
+        URL.revokeObjectURL(screenshotImg.src);
+    }
+    capturedScreenshot = null;
+    screenshotImg.src = '';
+    
+    currentReportType = null;
+    currentItemId = null;
+    currentReportedUser = null;
+}
+
+// Handle form submission
+document.getElementById('reportForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const submitBtn = document.getElementById('submitReportBtn');
+    const originalBtnText = submitBtn.innerHTML;
+    
+    // Validate description length
+    const description = document.getElementById('reportDescription').value;
+    if (description.length < 10) {
+        alert('Please provide a more detailed description (minimum 10 characters)');
+        return;
+    }
+    
+    // Validate CSRF token
+    var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    if (!csrfToken) {
+        alert('Security token missing. Please refresh the page and try again.');
+        return;
+    }
+    
+    // Validate screenshot
+    if (!capturedScreenshot) {
+        alert('Screenshot is required. Please try again.');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+        return;
+    }
+    
+    // Disable submit button
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+    
+    try {
+        const formData = new FormData();
+        const reportType = document.getElementById('reportType').value;
+        
+        formData.append('report_type', reportType);
+        formData.append('reason', document.getElementById('reportReason').value);
+        formData.append('description', description);
+        formData.append('screenshot', capturedScreenshot, 'screenshot.png');
+        
+        // Add type-specific fields
+        if (reportType === 'post') {
+            formData.append('post_id', document.getElementById('reportItemId').value);
+        } else if (reportType === 'message') {
+            formData.append('message_id', document.getElementById('reportItemId').value);
+            const messageText = document.getElementById('reportMessageText').value;
+            if (messageText) {
+                formData.append('reported_message_text', messageText);
+            }
+        } else if (reportType === 'profile') {
+            formData.append('profile_username', document.getElementById('reportedUsername').value);
+        }
+        
+        const response = await fetch('/api/reports/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+            },
+            credentials: 'include',  // Required for session authentication
+            body: formData
+        });
+        
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+            throw new Error('Server returned non-JSON response. You may need to log in again.');
+        }
+        
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+            // Show success message
+            alert('✅ Report submitted successfully! Our team will review it shortly.');
+            closeReportModal();
+        } else {
+            // Show error message with details from backend
+            const errorMsg = data.message || 'Failed to submit report. Please try again.';
+            alert('❌ ' + errorMsg);
+        }
+    } catch (error) {
+        console.error('Error submitting report:', error);
+        // Show more detailed error message
+        let errorMsg = error.message || 'An error occurred. Please check your connection and try again.';
+        
+        // Check if it's an authentication issue
+        if (errorMsg.includes('non-JSON') || errorMsg.includes('DOCTYPE')) {
+            errorMsg = 'Authentication error. Please refresh the page and log in again.';
+        }
+        
+        alert('❌ ' + errorMsg);
+    } finally {
+        // Re-enable submit button
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+    }
+});
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && !document.getElementById('reportModal').classList.contains('hidden')) {
+        closeReportModal();
+    }
+});
+</script>
+
+<style>
+#reportModal {
+    animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+#reportModal > div {
+    animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+    from {
+        transform: translateY(20px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+</style>

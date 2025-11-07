@@ -16,20 +16,47 @@ from .forms import (
     UserLocationForm, 
     CustomPasswordChangeForm
 )
+from django.contrib.auth import login as auth_login
 
 class SignUpView(CreateView):
-    """View for user registration."""
+    """View for user registration - Step 1: Account creation."""
     form_class = CustomUserCreationForm
-    success_url = reverse_lazy('accounts:login')
+    success_url = reverse_lazy('accounts:signup_profile')
     template_name = 'accounts/signup.html'
     
     def form_valid(self, form):
-        response = super().form_valid(form)
-        messages.success(
-            self.request, 
-            _('Your account has been created! Please log in.')
-        )
-        return response
+        # Save user but don't commit yet - we'll add profile info in step 2
+        user = form.save(commit=False)
+        user.save()
+        # Store user ID in session for step 2
+        self.request.session['signup_user_id'] = user.id
+        return redirect(self.success_url)
+
+def signup_profile_view(request):
+    """Step 2: Complete profile information after account creation."""
+    # Get the newly created user from session
+    user_id = request.session.get('signup_user_id')
+    
+    if not user_id:
+        return redirect('accounts:signup')
+    
+    user = get_object_or_404(CustomUser, id=user_id)
+    
+    # Log the user in automatically with backend specified
+    user.backend = 'django.contrib.auth.backends.ModelBackend'
+    auth_login(request, user)
+    
+    if request.method == 'POST':
+        form = UserProfileForm(request.POST, request.FILES, instance=user)
+        if form.is_valid():
+            form.save()
+            # Clear session data
+            del request.session['signup_user_id']
+            return redirect('core:home')
+    else:
+        form = UserProfileForm(instance=user)
+    
+    return render(request, 'accounts/signup_profile.html', {'form': form})
 
 class ProfileView(LoginRequiredMixin, DetailView):
     """View for displaying user profile."""
@@ -61,11 +88,20 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         return self.request.user
     
     def get_success_url(self):
+        # Check if there's a 'next' parameter to redirect back
+        next_url = self.request.GET.get('next') or self.request.POST.get('next')
+        if next_url:
+            return next_url
         return reverse_lazy('accounts:profile', kwargs={'pk': self.request.user.pk})
     
     def form_valid(self, form):
-        messages.success(self.request, _('Your profile has been updated!'))
         return super().form_valid(form)
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Pass the 'next' parameter to the template
+        context['next'] = self.request.GET.get('next', '')
+        return context
 
 class LocationUpdateView(LoginRequiredMixin, UpdateView):
     """View for updating user location."""
@@ -78,6 +114,10 @@ class LocationUpdateView(LoginRequiredMixin, UpdateView):
         return obj
     
     def get_success_url(self):
+        # Check if there's a 'next' parameter to redirect back
+        next_url = self.request.GET.get('next') or self.request.POST.get('next')
+        if next_url:
+            return next_url
         return reverse_lazy('accounts:profile', kwargs={'pk': self.request.user.pk})
     
     def form_valid(self, form):
@@ -92,8 +132,13 @@ class LocationUpdateView(LoginRequiredMixin, UpdateView):
         user.longitude = location.longitude
         user.save()
         
-        messages.success(self.request, _('Your location has been updated!'))
         return super().form_valid(form)
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Pass the 'next' parameter to the template
+        context['next'] = self.request.GET.get('next', '')
+        return context
 
 class CustomPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
     """View for changing user password."""
@@ -101,11 +146,20 @@ class CustomPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
     template_name = 'accounts/password_change.html'
     
     def get_success_url(self):
+        # Check if there's a 'next' parameter to redirect back
+        next_url = self.request.GET.get('next') or self.request.POST.get('next')
+        if next_url:
+            return next_url
         return reverse_lazy('accounts:profile', kwargs={'pk': self.request.user.pk})
     
     def form_valid(self, form):
-        messages.success(self.request, _('Your password was successfully updated!'))
         return super().form_valid(form)
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Pass the 'next' parameter to the template
+        context['next'] = self.request.GET.get('next', '')
+        return context
 
 def custom_login(request):
     """Custom login view to handle authentication."""
@@ -117,17 +171,13 @@ def custom_login(request):
         if user is not None:
             login(request, user)
             next_url = request.GET.get('next', 'core:home')
-            messages.success(request, _('You have been logged in successfully!'))
             return redirect(next_url)
-        else:
-            messages.error(request, _('Invalid email or password. Please try again.'))
     
     return render(request, 'accounts/login.html')
 
 def custom_logout(request):
     """Custom logout view."""
     logout(request)
-    messages.success(request, _('You have been logged out successfully.'))
     return redirect('core:home')
 
 @login_required
@@ -143,7 +193,6 @@ def delete_account(request):
         user.is_active = False
         user.save()
         logout(request)
-        messages.success(request, _('Your account has been deleted successfully.'))
         return redirect('core:home')
     
     return render(request, 'accounts/account_confirm_delete.html')

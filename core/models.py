@@ -15,12 +15,15 @@ MEDIA_TYPE_CHOICES = [
 
 def get_media_upload_path(instance, filename):
     """Generate file path for uploaded media"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
     try:
         ext = filename.split('.')[-1].lower()
         filename = f"{uuid.uuid4().hex[:10]}.{ext}"
         return os.path.join('posts', str(instance.author.id), filename)
     except Exception as e:
-        # Fallback to a default path if there's an error
+        logger.error(f"Error processing filename {filename}: {e}")
         return os.path.join('posts', 'default', f"{uuid.uuid4().hex[:10]}_{filename}")
 
 class Post(models.Model):
@@ -89,8 +92,10 @@ class Post(models.Model):
                         self.media_type = 'image'
                     elif ext in ['mp4', 'mov', 'avi', 'webm', 'mkv', 'flv']:
                         self.media_type = 'video'
-                except Exception:
-                    pass  # If there's an error, media_type will remain None
+                except Exception as e:
+                    import logging
+                    logger = logging.getLogger(__name__)
+                    logger.warning(f"Could not determine media type for {self.media_file.name}: {e}")
             
             super().save(*args, **kwargs)
         except Exception as e:
@@ -100,23 +105,29 @@ class Post(models.Model):
         return reverse('post_detail', kwargs={'slug': self.slug})
 
     def update_like_count(self):
-        """Update the cached like count"""
+        """Update the cached like count (use sparingly - prefer atomic updates)"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
             self.like_count = self.likes.count()
             self.save(update_fields=['like_count'])
             return self.like_count
         except Exception as e:
-            print(f"Error updating like count: {e}")
+            logger.error(f"Error updating like count: {e}")
             return self.like_count
 
     def update_comment_count(self):
-        """Update the cached comment count"""
+        """Update the cached comment count (use sparingly - prefer atomic updates)"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
             self.comment_count = self.comments.count()
             self.save(update_fields=['comment_count'])
             return self.comment_count
         except Exception as e:
-            print(f"Error updating comment count: {e}")
+            logger.error(f"Error updating comment count: {e}")
             return self.comment_count
 
     def get_likes_count(self):
@@ -146,20 +157,36 @@ class Like(models.Model):
         return f"{self.user.username} likes {self.post}"
 
     def save(self, *args, **kwargs):
+        from django.db.models import F
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
+            is_new = self.pk is None
             super().save(*args, **kwargs)
-            self.post.update_like_count()
+            # Use atomic F() expression to avoid race conditions
+            if is_new:
+                Post.objects.filter(pk=self.post_id).update(
+                    like_count=F('like_count') + 1
+                )
         except Exception as e:
-            print(f"Error saving like: {e}")
+            logger.error(f"Error saving like: {e}", exc_info=True)
             raise
 
     def delete(self, *args, **kwargs):
+        from django.db.models import F
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
-            post = self.post
+            post_id = self.post_id
             super().delete(*args, **kwargs)
-            post.update_like_count()
+            # Use atomic F() expression to avoid race conditions
+            Post.objects.filter(pk=post_id).update(
+                like_count=F('like_count') - 1
+            )
         except Exception as e:
-            print(f"Error deleting like: {e}")
+            logger.error(f"Error deleting like: {e}", exc_info=True)
             raise
 
 class Comment(models.Model):
@@ -171,26 +198,42 @@ class Comment(models.Model):
     parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ['created_at']  # Oldest first, like Facebook
 
     def __str__(self):
         return f"{self.author.username}'s comment on {self.post}"
 
     def save(self, *args, **kwargs):
+        from django.db.models import F
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
+            is_new = self.pk is None
             super().save(*args, **kwargs)
-            self.post.update_comment_count()
+            # Use atomic F() expression to avoid race conditions
+            if is_new:
+                Post.objects.filter(pk=self.post_id).update(
+                    comment_count=F('comment_count') + 1
+                )
         except Exception as e:
-            print(f"Error saving comment: {e}")
+            logger.error(f"Error saving comment: {e}", exc_info=True)
             raise
 
     def delete(self, *args, **kwargs):
+        from django.db.models import F
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
-            post = self.post
+            post_id = self.post_id
             super().delete(*args, **kwargs)
-            post.update_comment_count()
+            # Use atomic F() expression to avoid race conditions
+            Post.objects.filter(pk=post_id).update(
+                comment_count=F('comment_count') - 1
+            )
         except Exception as e:
-            print(f"Error deleting comment: {e}")
+            logger.error(f"Error deleting comment: {e}", exc_info=True)
             raise
 
     def is_reply(self):
@@ -248,7 +291,7 @@ class Conversation(models.Model):
         return self.participants.exclude(id=user.id).first()
     
     def can_user_access(self, user):
-        """Check if user can access this conversation (must be participant and mutual followers)"""
+        """Check if user can access this conversation (must be participant and mutual followers OR temporary material request chat)"""
         if not self.participants.filter(id=user.id).exists():
             return False
         
@@ -256,25 +299,51 @@ class Conversation(models.Model):
         if not other_user:
             return False
         
+        # Check if this is a temporary chat for a material request
+        # Import here to avoid circular import
+        from .material_models import MaterialRequest
+        
+        # Check if there's an active material request with this conversation
+        has_active_request = MaterialRequest.objects.filter(
+            conversation=self,
+            chat_active=True,
+            status__in=['approved', 'completed']
+        ).exists()
+        
+        if has_active_request:
+            return True
+        
+        # Otherwise, require mutual followers
         return UserFollowing.are_mutual_followers(user, other_user)
     
     @staticmethod
     def get_or_create_conversation(user1, user2):
         """Get or create a conversation between two users if they follow each other"""
+        from .material_models import MaterialRequest
+        
         if not UserFollowing.are_mutual_followers(user1, user2):
             return None, False
         
-        # Check if conversation already exists
-        conversation = Conversation.objects.filter(
+        # Get ACTIVE material request conversation IDs to exclude
+        # Only exclude conversations that have active or recently completed material requests
+        active_material_request_conversation_ids = set(MaterialRequest.objects.filter(
+            conversation__isnull=False,
+            chat_active=True  # Only exclude if chat is still active
+        ).values_list('conversation_id', flat=True))
+        
+        # Check if a REGULAR (non-material-request) conversation already exists
+        existing_conversations = Conversation.objects.filter(
             participants=user1
         ).filter(
             participants=user2
-        ).first()
+        )
         
-        if conversation:
-            return conversation, False
+        # Find first conversation that is NOT an ACTIVE material request chat
+        for conv in existing_conversations:
+            if conv.id not in active_material_request_conversation_ids:
+                return conv, False
         
-        # Create new conversation
+        # Create new conversation (for regular mutual follower chat)
         conversation = Conversation.objects.create()
         conversation.participants.add(user1, user2)
         return conversation, True
@@ -284,10 +353,20 @@ class Message(models.Model):
     """Model for individual messages in a conversation"""
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name='messages')
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_messages')
-    content = models.TextField()
+    content = models.TextField(help_text='Encrypted message content using AES-256-GCM')
     created_at = models.DateTimeField(auto_now_add=True)
     is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
+    
+    # Reply to another message (like Messenger)
+    reply_to = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='replies',
+        help_text='Message this is replying to'
+    )
     
     # Optional: Support for media messages
     media_file = models.FileField(
@@ -313,15 +392,49 @@ class Message(models.Model):
     def __str__(self):
         return f"Message from {self.sender.username} at {self.created_at}"
     
+    def set_content(self, plaintext: str):
+        """Encrypt and set message content"""
+        from .encryption import encrypt_message
+        self.content = encrypt_message(plaintext)
+    
+    def get_content(self) -> str:
+        """Decrypt and get message content"""
+        from .encryption import decrypt_message
+        return decrypt_message(self.content)
+    
     def save(self, *args, **kwargs):
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
+            # Encrypt content before saving if it's not already encrypted
+            skip_encryption = kwargs.pop('skip_encryption', False)
+            
+            if self.content and not skip_encryption:
+                # Check if content is already encrypted by looking for encryption marker
+                # Encrypted messages start with base64 and contain specific patterns
+                if not self._is_encrypted(self.content):
+                    from .encryption import encrypt_message
+                    self.content = encrypt_message(self.content)
+            
             super().save(*args, **kwargs)
             # Update conversation's last_message and updated_at
             self.conversation.last_message = self
             self.conversation.save(update_fields=['last_message', 'updated_at'])
         except Exception as e:
-            print(f"Error saving message: {e}")
+            logger.error(f"Error saving message: {e}", exc_info=True)
             raise
+    
+    def _is_encrypted(self, content: str) -> bool:
+        """Check if content is already encrypted"""
+        try:
+            import base64
+            # Try to decode as base64
+            decoded = base64.b64decode(content)
+            # Encrypted content should be at least 32 bytes (nonce + tag + minimal data)
+            return len(decoded) >= 32
+        except Exception:
+            return False
     
     def mark_as_read(self):
         """Mark message as read"""
@@ -351,7 +464,14 @@ class Notification(models.Model):
         ('follow', 'New Follower'),
         ('like', 'Post Liked'),
         ('comment', 'New Comment'),
+        ('reply', 'Comment Reply'),
         ('message', 'New Message'),
+        ('material_request', 'Material Request'),
+        ('request_approved', 'Request Approved'),
+        ('request_rejected', 'Request Rejected'),
+        ('request_completed', 'Request Completed'),
+        ('report_verified', 'Report Verified'),
+        ('report_rejected', 'Report Rejected'),
     ]
     
     recipient = models.ForeignKey(
@@ -392,8 +512,125 @@ class Notification(models.Model):
             self.save(update_fields=['is_read'])
 
 
+class ContactMessage(models.Model):
+    """Model for contact form submissions"""
+    name = models.CharField(max_length=100)
+    email = models.EmailField()
+    subject = models.CharField(max_length=50, choices=[
+        ('feedback', 'Feedback'),
+        ('request', 'Request'),
+        ('support', 'Technical Support'),
+        ('other', 'Other'),
+    ])
+    message = models.TextField()
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='contact_messages',
+        help_text='User who submitted the message (if logged in)'
+    )
+    is_read = models.BooleanField(default=False)
+    is_replied = models.BooleanField(default=False)
+    admin_notes = models.TextField(blank=True, help_text='Internal notes for admins')
+    admin_reply = models.TextField(blank=True, help_text='Reply message sent to user')
+    replied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='contact_replies',
+        help_text='Admin who replied to this message'
+    )
+    replied_at = models.DateTimeField(null=True, blank=True, help_text='When admin replied')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['-created_at']),
+            models.Index(fields=['is_read']),
+            models.Index(fields=['subject']),
+        ]
+    
+    def __str__(self):
+        return f"{self.name} - {self.subject} ({self.created_at.strftime('%Y-%m-%d')})"
+    
+    def mark_as_read(self):
+        """Mark message as read"""
+        if not self.is_read:
+            self.is_read = True
+            self.save(update_fields=['is_read'])
+    
+    def mark_as_replied(self):
+        """Mark message as replied"""
+        if not self.is_replied:
+            self.is_replied = True
+            self.save(update_fields=['is_replied'])
+
+
+class Testimonial(models.Model):
+    """Model for approved testimonials to display on About Us page"""
+    contact_message = models.OneToOneField(
+        ContactMessage,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='testimonial',
+        help_text='Original contact message (if created from contact form)'
+    )
+    name = models.CharField(max_length=100, help_text='Name to display')
+    title = models.CharField(max_length=100, blank=True, help_text='Title/Role (e.g., BIM Student, 5th Semester)')
+    message = models.TextField(help_text='Testimonial message')
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='testimonials',
+        help_text='User who gave the testimonial (if available)'
+    )
+    is_approved = models.BooleanField(default=False, help_text='Show on About Us page')
+    is_featured = models.BooleanField(default=False, help_text='Feature prominently')
+    display_order = models.IntegerField(default=0, help_text='Order to display (lower numbers first)')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_testimonials',
+        help_text='Admin who approved this testimonial'
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    
+    class Meta:
+        ordering = ['display_order', '-created_at']
+        indexes = [
+            models.Index(fields=['is_approved', 'display_order']),
+            models.Index(fields=['is_featured']),
+        ]
+    
+    def __str__(self):
+        return f"{self.name} - {self.message[:50]}..."
+    
+    def approve(self, admin_user=None):
+        """Approve testimonial for display"""
+        if not self.is_approved:
+            self.is_approved = True
+            self.approved_by = admin_user
+            self.approved_at = timezone.now()
+            self.save(update_fields=['is_approved', 'approved_by', 'approved_at'])
+
+
 # Import material models
 from .material_models import (
     StudyMaterial, MaterialRequest, MaterialDownload,
     MATERIAL_TYPE_CHOICES, SEMESTER_CHOICES, REQUEST_STATUS_CHOICES
 )
+
+# Import report models
+from .report_models import Report, ReportStatistics

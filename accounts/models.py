@@ -19,19 +19,17 @@ class CustomUserManager(BaseUserManager):
 
     def create_superuser(self, email, username, password=None, **extra_fields):
         """Create and save a SuperUser with the given email and password."""
-        extra_fields.setdefault('is_staff', True)
+        extra_fields.setdefault('is_staff', False)
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('is_active', True)
 
-        if extra_fields.get('is_staff') is not True:
-            raise ValueError(_('Superuser must have is_staff=True.'))
         if extra_fields.get('is_superuser') is not True:
             raise ValueError(_('Superuser must have is_superuser=True.'))
         return self.create_user(email, username, password, **extra_fields)
 
 class CustomUser(AbstractUser):
     """Custom user model that supports using email instead of username"""
-    email = models.EmailField(_('email address'), unique=True)
+    email = models.EmailField(_('email address'), unique=True, db_collation='C')
     username = models.CharField(max_length=30, unique=True)
     
     # User profile fields
@@ -66,6 +64,15 @@ class CustomUser(AbstractUser):
     # Donation statistics
     successful_donations_count = models.PositiveIntegerField(default=0, help_text="Number of successful donations")
     
+    # Report count (verified reports against this user)
+    report_count = models.PositiveIntegerField(default=0, help_text="Number of verified reports against this user")
+    
+    # Ban tracking
+    ban_count = models.PositiveIntegerField(default=0, help_text="Number of times user has been banned")
+    is_banned = models.BooleanField(default=False, help_text="Whether user is currently banned")
+    banned_at = models.DateTimeField(null=True, blank=True, help_text="When user was banned")
+    ban_reason = models.TextField(blank=True, help_text="Reason for ban")
+    
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -90,6 +97,40 @@ class CustomUser(AbstractUser):
         elif self.username:
             return self.username[:2].upper()
         return self.email[:2].upper()
+    
+    def get_ban_threshold(self):
+        """Get the report threshold for banning based on ban history"""
+        if self.ban_count == 0:
+            return 10  # First ban at 10 reports
+        else:
+            return 5   # Subsequent bans at 5 reports
+    
+    def auto_ban_if_needed(self):
+        """Auto-ban user if report count reaches threshold"""
+        from django.utils import timezone
+        
+        threshold = self.get_ban_threshold()
+        if self.report_count >= threshold and not self.is_banned:
+            self.is_banned = True
+            self.is_active = False
+            self.banned_at = timezone.now()
+            self.ban_count += 1
+            self.ban_reason = f"Automatically banned after {self.report_count} verified reports (Ban #{self.ban_count})"
+            self.report_count = 0  # Reset count after ban
+            self.save(update_fields=['is_banned', 'is_active', 'banned_at', 'ban_count', 'ban_reason', 'report_count'])
+            return True
+        return False
+    
+    def unban(self, admin_user=None, reason=""):
+        """Unban user (admin action)"""
+        if self.is_banned:
+            self.is_banned = False
+            self.is_active = True
+            self.banned_at = None
+            # Keep ban_count and report_count as is
+            self.save(update_fields=['is_banned', 'is_active', 'banned_at'])
+            return True
+        return False
     
     class Meta:
         verbose_name = _('user')

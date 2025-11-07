@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ news.title }} - BIM Knowledge{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <!-- Back Button -->
+    <a href="{% url 'news_templates:news_list' %}" class="inline-flex items-center text-primary-600 hover:text-primary-700 mb-6">
+        <i class="fas fa-arrow-left mr-2"></i> Back to News
+    </a>
+
+    <!-- Article Header -->
+    <article class="bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden mb-8">
+        {% if news.featured_image %}
+        <img src="{{ news.featured_image.url }}" alt="{{ news.title }}" class="w-full h-96 object-cover">
+        {% endif %}
+        
+        <div class="p-8">
+            <!-- Category and Meta -->
+            <div class="flex items-center gap-4 mb-4 text-sm text-gray-600 dark:text-gray-400">
+                {% if news.category %}
+                <span class="inline-block px-3 py-1 text-xs font-semibold text-primary-700 bg-primary-100 rounded-full">
+                    {{ news.category.name }}
+                </span>
+                {% endif %}
+                <span><i class="fas fa-calendar mr-1"></i>{{ news.published_at|date:"F d, Y" }}</span>
+                <span><i class="fas fa-eye mr-1"></i>{{ news.views_count }} views</span>
+            </div>
+
+            <!-- Title -->
+            <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-4">{{ news.title }}</h1>
+
+            <!-- Author -->
+            <div class="flex items-center gap-3 mb-6 pb-6 border-b border-gray-200 dark:border-gray-700">
+                {% if news.author.profile_picture %}
+                <img src="{{ news.author.profile_picture.url }}" alt="{{ news.author.username }}" class="w-12 h-12 rounded-full">
+                {% else %}
+                <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-white font-semibold">
+                    {{ news.author.get_initials }}
+                </div>
+                {% endif %}
+                <div>
+                    <p class="font-semibold text-gray-900 dark:text-white">{{ news.author.get_full_name|default:news.author.username }}</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">Admin</p>
+                </div>
+            </div>
+
+            <!-- Summary -->
+            <div class="text-xl text-gray-700 dark:text-gray-300 mb-6 italic">
+                {{ news.summary }}
+            </div>
+
+            <!-- Content -->
+            <div class="prose prose-lg dark:prose-invert max-w-none">
+                {{ news.content|linebreaks }}
+            </div>
+
+            <!-- Tags -->
+            {% if news.get_tags_list %}
+            <div class="mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+                <div class="flex flex-wrap gap-2">
+                    {% for tag in news.get_tags_list %}
+                    <span class="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full text-sm">
+                        #{{ tag }}
+                    </span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </article>
+
+    <!-- Related News -->
+    {% if related_news %}
+    <div class="mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Related News</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {% for article in related_news %}
+            <a href="{% url 'news_templates:news_detail' article.slug %}" class="group">
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden hover:shadow-xl transition-shadow flex">
+                    {% if article.featured_image %}
+                    <img src="{{ article.featured_image.url }}" alt="{{ article.title }}" class="w-32 h-32 object-cover">
+                    {% else %}
+                    <div class="w-32 h-32 bg-gradient-to-br from-gray-400 to-gray-500 flex items-center justify-center flex-shrink-0">
+                        <i class="fas fa-newspaper text-gray-600 text-2xl"></i>
+                    </div>
+                    {% endif %}
+                    <div class="p-4 flex-1">
+                        <h3 class="font-bold text-gray-900 dark:text-white group-hover:text-primary-600 mb-2 line-clamp-2">{{ article.title }}</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ article.published_at|date:"M d, Y" }}</p>
+                    </div>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

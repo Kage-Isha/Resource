@@ -79,6 +79,30 @@ class MaterialCreateSerializer(serializers.ModelSerializer):
         """Validate material data"""
         material_type = data.get('material_type')
         
+        # Validate user has location set (only for creation)
+        if not self.instance:
+            request = self.context.get('request')
+            if request and request.user:
+                user = request.user
+                user_lat = getattr(user, 'latitude', None)
+                user_lon = getattr(user, 'longitude', None)
+                
+                # Check UserLocation model if not in CustomUser
+                if not user_lat or not user_lon:
+                    if hasattr(user, 'user_location'):
+                        try:
+                            user_loc = user.user_location
+                            user_lat = user_loc.latitude
+                            user_lon = user_loc.longitude
+                        except Exception:
+                            pass
+                
+                # Raise error if location not set
+                if not user_lat or not user_lon:
+                    raise serializers.ValidationError({
+                        'location': 'Please set your location in your profile before donating materials. Location is required for all donations.'
+                    })
+        
         # Check if book has image
         if material_type == 'book':
             if not data.get('book_image') and not self.instance:

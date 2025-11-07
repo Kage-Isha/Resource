@@ -63,10 +63,10 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
         
         # For books, filter by 5km radius
         if material_type == 'book' and user_lat and user_lon:
-            # Filter materials within 5km
+            # Filter materials within 2.5km
             materials_within_radius = []
             for material in queryset.filter(material_type='book'):
-                if material.is_within_radius(user_lat, user_lon, radius_km=5):
+                if material.is_within_radius(user_lat, user_lon, radius_km=2.5):
                     materials_within_radius.append(material.id)
             
             queryset = queryset.filter(
@@ -84,14 +84,40 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
         """Create material with donor's location"""
         user = self.request.user
         
+        # Check if user has location set (mandatory for donations)
+        user_lat = getattr(user, 'latitude', None)
+        user_lon = getattr(user, 'longitude', None)
+        
+        # Check UserLocation model if not in CustomUser
+        if not user_lat or not user_lon:
+            if hasattr(user, 'user_location'):
+                try:
+                    user_loc = user.user_location
+                    user_lat = user_loc.latitude
+                    user_lon = user_loc.longitude
+                except Exception:
+                    pass
+        
+        # Validate location is set
+        if not user_lat or not user_lon:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({
+                'location': 'Please set your location in your profile before donating materials. Location is required for all donations.'
+            })
+        
         # Get location from user profile
         location_data = {}
-        if hasattr(user, 'latitude') and user.latitude:
-            location_data['latitude'] = user.latitude
-        if hasattr(user, 'longitude') and user.longitude:
-            location_data['longitude'] = user.longitude
+        if user_lat:
+            location_data['latitude'] = user_lat
+        if user_lon:
+            location_data['longitude'] = user_lon
         if hasattr(user, 'address') and user.address:
             location_data['location_address'] = user.address
+        elif hasattr(user, 'user_location'):
+            try:
+                location_data['location_address'] = user.user_location.address
+            except Exception:
+                pass
         
         serializer.save(donor=user, **location_data)
     
@@ -114,7 +140,7 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
         
         return Response({
             'distance_km': round(distance, 2) if distance else None,
-            'within_5km': material.is_within_radius(user_lat, user_lon, 5)
+            'within_2_5km': material.is_within_radius(user_lat, user_lon, 2.5)
         })
     
     @action(detail=False, methods=['get'])
@@ -191,6 +217,27 @@ def request_material(request, material_id):
     try:
         material = StudyMaterial.objects.get(id=material_id, is_active=True)
         
+        # Check if user has location set (mandatory for all requests)
+        user_lat = getattr(request.user, 'latitude', None)
+        user_lon = getattr(request.user, 'longitude', None)
+        
+        # Check UserLocation model if not in CustomUser
+        if not user_lat or not user_lon:
+            if hasattr(request.user, 'user_location'):
+                try:
+                    user_loc = request.user.user_location
+                    user_lat = user_loc.latitude
+                    user_lon = user_loc.longitude
+                except Exception:
+                    pass
+        
+        # Validate location is set (required for all material requests)
+        if not user_lat or not user_lon:
+            return Response(
+                {'error': 'Please set your location in your profile before requesting materials. Location is required for all requests.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
         # Check if material has approved request (hidden from other users)
         if material.has_approved_request:
             return Response(
@@ -232,20 +279,11 @@ def request_material(request, material_id):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # For books, check if within 5km
+        # For books, check if within 2.5km (location already validated above)
         if material.material_type == 'book':
-            user_lat = getattr(request.user, 'latitude', None)
-            user_lon = getattr(request.user, 'longitude', None)
-            
-            if not user_lat or not user_lon:
+            if not material.is_within_radius(user_lat, user_lon, 2.5):
                 return Response(
-                    {'error': 'Please set your location in your profile to request books'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            
-            if not material.is_within_radius(user_lat, user_lon, 5):
-                return Response(
-                    {'error': 'This book is not within 5km of your location'},
+                    {'error': 'This book is not within 2.5km of your location'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
         
@@ -365,6 +403,14 @@ def approve_request(request, request_id):
             {'error': 'Request not found'},
             status=status.HTTP_404_NOT_FOUND
         )
+    except Exception as e:
+        print(f"Error in approve_request: {e}")
+        import traceback
+        traceback.print_exc()
+        return Response(
+            {'error': 'An unexpected error occurred. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 
 @api_view(['POST'])
@@ -415,6 +461,12 @@ def reject_request(request, request_id):
             {'error': 'Request not found'},
             status=status.HTTP_404_NOT_FOUND
         )
+    except Exception as e:
+        print(f"Error in reject_request: {e}")
+        return Response(
+            {'error': 'An unexpected error occurred. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 
 @api_view(['POST'])
@@ -458,6 +510,12 @@ def complete_request(request, request_id):
         return Response(
             {'error': 'Request not found'},
             status=status.HTTP_404_NOT_FOUND
+        )
+    except Exception as e:
+        print(f"Error in complete_request: {e}")
+        return Response(
+            {'error': 'An unexpected error occurred. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
 
@@ -831,7 +889,7 @@ def search_materials(request):
     if user_lat and user_lon:
         materials_within_radius = []
         for material in materials.filter(material_type='book'):
-            if material.is_within_radius(user_lat, user_lon, 5):
+            if material.is_within_radius(user_lat, user_lon, 2.5):
                 materials_within_radius.append(material.id)
         
         materials = materials.filter(

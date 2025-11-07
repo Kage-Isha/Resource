@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}BIM Resource Share{% endblock %}</title>
+    <title>{% block title %}BIM Knowledge{% endblock %}</title>
     
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
@@ -59,11 +59,7 @@
                     },
                 },
             },
-            plugins: [
-                require('@tailwindcss/forms'),
-                require('@tailwindcss/typography'),
-                require('@tailwindcss/aspect-ratio'),
-            ],
+            plugins: [],
         }
     </script>
     
@@ -71,11 +67,20 @@
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
     
+    <!-- jQuery (required for some scripts) -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    
     <!-- Alpine.js for interactivity -->
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     
     <!-- HTMX for AJAX -->
     <script src="https://unpkg.com/htmx.org@1.9.2"></script>
+    
+    <!-- html2canvas for screenshot capture -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    
+    <!-- Password Toggle Script -->
+    <script src="{% static 'js/password-toggle.js' %}" defer></script>
     
     {% block extra_css %}{% endblock %}
 </head>
@@ -83,49 +88,57 @@
     <!-- Navigation -->
     <nav class="bg-white shadow-sm sticky top-0 z-50" x-data="{ mobileMenuOpen: false, userMenuOpen: false }">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16">
-                <div class="flex">
-                    <!-- Logo -->
-                    <div class="flex-shrink-0 flex items-center">
-                        <a href="{% url 'core:home' %}" class="flex items-center space-x-2">
-                            <img class="h-8 w-auto" src="{% static 'images/logo.svg' %}" alt="BIM Resource Share">
-                            <span class="hidden sm:block text-xl font-bold text-primary-600 dark:text-primary-400">BIM Resource Share</span>
-                            <span class="sm:hidden text-lg font-bold text-primary-600 dark:text-primary-400">BIM</span>
-                        </a>
-                    </div>
-                    
-                    <!-- Desktop Navigation -->
-                    <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
-                        {% if user.is_authenticated %}
-                            <a href="{% url 'core:feed' %}" class="{% if request.resolver_match.url_name == 'feed' %}border-primary-500 text-gray-900 dark:text-white{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white{% endif %} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
-                                <i class="fas fa-home mr-1"></i> Feed
-                            </a>
-                            <a href="{% url 'core:explore' %}" class="{% if request.resolver_match.url_name == 'explore' %}border-primary-500 text-gray-900 dark:text-white{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white{% endif %} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
-                                <i class="fas fa-compass mr-1"></i> Explore
-                            </a>
-                            <a href="{% url 'materials:donations_home' %}" class="{% if 'materials' in request.resolver_match.namespace %}border-primary-500 text-gray-900 dark:text-white{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white{% endif %} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
-                                <i class="fas fa-heart mr-1"></i> Donations
-                            </a>
-                            <a href="{% url 'core:notifications' %}" class="{% if request.resolver_match.url_name == 'notifications' %}border-primary-500 text-gray-900 dark:text-white{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white{% endif %} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium relative">
-                                <i class="fas fa-bell mr-1"></i> Notifications
-                                <span id="notification-badge" class="hidden absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full"></span>
-                            </a>
-                            <a href="{% url 'core:chat' %}" class="{% if request.resolver_match.url_name == 'chat' or request.resolver_match.url_name == 'chat_conversation' %}border-primary-500 text-gray-900 dark:text-white{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white{% endif %} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
-                                <i class="fas fa-comments mr-1"></i> Chat
-                            </a>
-                        {% else %}
-                            <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}border-primary-500 text-gray-900 dark:text-white{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white{% endif %} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
-                                Home
-                            </a>
-                            <a href="{% url 'core:about' %}" class="{% if 'about' in request.resolver_match.url_name %}border-primary-500 text-gray-900 dark:text-white{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white{% endif %} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
-                                About
-                            </a>
-                        {% endif %}
-                    </div>
+            <div class="flex items-center justify-between h-16">
+                <!-- Left: Logo -->
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="{% url 'core:home' %}" class="flex items-center space-x-2 p-2">
+                        <img class="h-8 w-auto" src="{% static 'images/logo.png' %}" alt="BIM Knowledge">
+                    </a>
                 </div>
                 
-                <!-- Right side menu -->
-                <div class="hidden sm:ml-6 sm:flex sm:items-center">
+                <!-- Center: Desktop Navigation -->
+                <div class="hidden md:flex md:items-center md:space-x-6 flex-1 justify-center">
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'core:feed' %}" class="{% if request.resolver_match.url_name == 'feed' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-home mr-1"></i> Feed
+                        </a>
+                        <a href="{% url 'core:explore' %}" class="{% if request.resolver_match.url_name == 'explore' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-compass mr-1"></i> Explore
+                        </a>
+                        <a href="{% url 'materials:donations_home' %}" class="{% if 'materials' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-heart mr-1"></i> Donations
+                        </a>
+                        <a href="{% url 'core:notifications' %}" class="{% if request.resolver_match.url_name == 'notifications' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors relative">
+                            <i class="fas fa-bell mr-1"></i> Notifications
+                            <span id="notification-badge" class="absolute -top-1 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-gray-600 bg-red-600 rounded-full" style="display: none;"></span>
+                        </a>
+                        <a href="{% url 'core:chat' %}" class="{% if request.resolver_match.url_name == 'chat' or request.resolver_match.url_name == 'chat_conversation' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-comments mr-1"></i> Chat
+                        </a>
+                        <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-newspaper mr-1"></i> News
+                        </a>
+                        <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-envelope mr-1"></i> Contact
+                        </a>
+                    {% else %}
+                        <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            Home
+                        </a>
+                        <a href="{% url 'core:about' %}" class="{% if 'about' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            About
+                        </a>
+                        <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-newspaper mr-1"></i> News
+                        </a>
+                        <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                            <i class="fas fa-envelope mr-1"></i> Contact
+                        </a>
+                    {% endif %}
+                </div>
+                
+                <!-- Right: User Profile Menu -->
+                <div class="hidden md:flex md:items-center md:space-x-4">
                     <!-- User menu -->
                     {% if user.is_authenticated %}
                         <div class="ml-3 relative" x-data="{ open: false }">
@@ -176,10 +189,11 @@
                         </div>
                     {% else %}
                         <div class="ml-4 flex items-center space-x-4">
-                            <a href="{% url 'accounts:login' %}" class="text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white">
+                            <a href="{% url 'accounts:login' %}" class="text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600 transition-colors">
                                 Sign in
                             </a>
-                            <a href="{% url 'accounts:signup' %}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                            <a href="{% url 'accounts:signup' %}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                                <i class="fas fa-user-plus mr-1.5"></i>
                                 Sign up
                             </a>
                         </div>
@@ -187,7 +201,7 @@
                 </div>
                 
                 <!-- Mobile menu button -->
-                <div class="-mr-2 flex items-center sm:hidden">
+                <div class="flex items-center md:hidden">
                     <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500">
                         <span class="sr-only">Open main menu</span>
                         <i x-show="!mobileMenuOpen" class="fas fa-bars h-6 w-6"></i>
@@ -197,24 +211,64 @@
             </div>
         </div>
         
-        <!-- Mobile menu -->
-        <div x-show="mobileMenuOpen" class="sm:hidden" id="mobile-menu">
+        <!-- Mobile menu overlay -->
+        <div x-show="mobileMenuOpen" 
+             @click="mobileMenuOpen = false"
+             x-transition:enter="transition-opacity ease-linear duration-300"
+             x-transition:enter-start="opacity-0"
+             x-transition:enter-end="opacity-100"
+             x-transition:leave="transition-opacity ease-linear duration-300"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0"
+             class="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden">
+        </div>
+
+        <!-- Mobile menu slide-in panel -->
+        <div x-show="mobileMenuOpen"
+             x-transition:enter="transition ease-in-out duration-300 transform"
+             x-transition:enter-start="-translate-x-full"
+             x-transition:enter-end="translate-x-0"
+             x-transition:leave="transition ease-in-out duration-300 transform"
+             x-transition:leave-start="translate-x-0"
+             x-transition:leave-end="-translate-x-full"
+             class="fixed inset-y-0 left-0 w-80 bg-white dark:bg-gray-900 shadow-xl z-50 overflow-y-auto md:hidden" 
+             id="mobile-menu">
+            <!-- Close button -->
+            <div class="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+                <h2 class="text-xl font-bold text-gray-900 dark:text-white">BIM</h2>
+                <button @click="mobileMenuOpen = false" class="p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
+                    <i class="fas fa-times h-6 w-6"></i>
+                </button>
+            </div>
+            
             <div class="pt-2 pb-3 space-y-1">
-                <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                    Home
-                </a>
-                <a href="{% url 'materials:browse' %}" class="{% if 'materials' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                    Browse Materials
+                <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                    <i class="fas fa-home mr-2"></i> Home
                 </a>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'materials:donate' %}" class="{% if 'donate' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                        Donate Materials
+                    <a href="{% url 'core:feed' %}" class="{% if request.resolver_match.url_name == 'feed' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                        <i class="fas fa-newspaper mr-2"></i> Feed
+                    </a>
+                    <a href="{% url 'core:explore' %}" class="{% if request.resolver_match.url_name == 'explore' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                        <i class="fas fa-compass mr-2"></i> Explore
+                    </a>
+                    <a href="{% url 'core:chat' %}" class="{% if request.resolver_match.url_name == 'chat' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                        <i class="fas fa-comments mr-2"></i> Messages
+                    </a>
+                    <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                        <i class="fas fa-newspaper mr-2"></i> News
+                    </a>
+                    <a href="{% url 'materials:browse' %}" class="{% if 'materials' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                        <i class="fas fa-book mr-2"></i> Browse Materials
+                    </a>
+                    <a href="{% url 'materials:donate' %}" class="{% if 'donate' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                        <i class="fas fa-heart mr-2"></i> Donate Materials
                     </a>
                 {% endif %}
-                <a href="{% url 'core:about' %}" class="{% if 'about' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                <a href="{% url 'core:about' %}" class="{% if 'about' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
                     About Us
                 </a>
-                <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
                     Contact
                 </a>
                 
@@ -236,13 +290,13 @@
                             </div>
                         </div>
                         <div class="mt-3 space-y-1">
-                            <a href="{% url 'core:profile' user.username %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                            <a href="{% url 'core:profile' user.username %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
                                 Your Profile
                             </a>
-                            <a href="{% url 'accounts:profile_edit' %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                            <a href="{% url 'accounts:profile_edit' %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
                                 Settings
                             </a>
-                            <a href="{% url 'accounts:password_change' %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                            <a href="{% url 'accounts:password_change' %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
                                 Change Password
                             </a>
                             <form method="post" action="{% url 'accounts:logout' %}">
@@ -253,6 +307,17 @@
                             </form>
                         </div>
                     </div>
+                {% else %}
+                    <div class="pt-4 pb-3 border-t border-gray-200 dark:border-gray-700">
+                        <div class="space-y-1">
+                            <a href="{% url 'accounts:login' %}" class="block px-4 py-2 text-base font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
+                                <i class="fas fa-sign-in-alt mr-2"></i> Sign in
+                            </a>
+                            <a href="{% url 'accounts:signup' %}" class="block px-4 py-2 text-base font-medium text-white bg-primary-600 mx-4 rounded-md text-center">
+                                <i class="fas fa-user-plus mr-2"></i> Sign up
+                            </a>
+                        </div>
+                    </div>
                 {% endif %}
             </div>
         </div>
@@ -260,140 +325,39 @@
 
     <!-- Main Content -->
     <main class="flex-grow">
-        {% if messages %}
-            {% if request.resolver_match.url_name != 'chat' and request.resolver_match.url_name != 'chat_conversation' and request.resolver_match.url_name != 'feed' and request.resolver_match.url_name != 'explore' %}
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-                {% for message in messages %}
-                    <div class="rounded-md bg-{% if message.tags == 'error' %}red-50 border-red-400 text-red-700{% elif message.tags == 'success' %}green-50 border-green-400 text-green-700{% elif message.tags == 'warning' %}yellow-50 border-yellow-400 text-yellow-700{% else %}blue-50 border-blue-400 text-blue-700{% endif %} p-4 mb-4 border-l-4" x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)">
-                        <div class="flex">
-                            <div class="flex-shrink-0">
-                                {% if message.tags == 'error' %}
-                                    <i class="fas fa-exclamation-circle h-5 w-5"></i>
-                                {% elif message.tags == 'success' %}
-                                    <i class="fas fa-check-circle h-5 w-5"></i>
-                                {% elif message.tags == 'warning' %}
-                                    <i class="fas fa-exclamation-triangle h-5 w-5"></i>
-                                {% else %}
-                                    <i class="fas fa-info-circle h-5 w-5"></i>
-                                {% endif %}
-                            </div>
-                            <div class="ml-3">
-                                <p class="text-sm">
-                                    {{ message }}
-                                </p>
-                            </div>
-                            <div class="ml-auto pl-3">
-                                <div class="-mx-1.5 -my-1.5">
-                                    <button @click="show = false" type="button" class="inline-flex rounded-md p-1.5 focus:outline-none focus:ring-2 focus:ring-offset-2 {% if message.tags == 'error' %}bg-red-50 text-red-500 hover:bg-red-100 focus:ring-red-600{% elif message.tags == 'success' %}bg-green-50 text-green-500 hover:bg-green-100 focus:ring-green-600{% elif message.tags == 'warning' %}bg-yellow-50 text-yellow-500 hover:bg-yellow-100 focus:ring-yellow-600{% else %}bg-blue-50 text-blue-500 hover:bg-blue-100 focus:ring-blue-600{% endif %}">
-                                        <span class="sr-only">Dismiss</span>
-                                        <i class="fas fa-times h-5 w-5"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-            {% endif %}
-        {% endif %}
-        
         {% block content %}{% endblock %}
     </main>
 
     <!-- Footer -->
-    <footer class="bg-white border-t border-gray-200 mt-12">
+    <footer class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 mt-12">
         <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
                 <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-gray-400 tracking-wider uppercase">BIM Resource Share</h3>
-                    <p class="text-base text-gray-500 dark:text-gray-300">
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">BIM KNOWLEDGE</h3>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
                         A platform for BIM students to share and receive study materials, notes, and resources.
                     </p>
-                    <div class="flex space-x-6">
-                        <a href="#" class="text-gray-400 hover:text-gray-500">
-                            <span class="sr-only">Facebook</span>
-                            <i class="fab fa-facebook-f"></i>
-                        </a>
-                        <a href="#" class="text-gray-400 hover:text-gray-500">
-                            <span class="sr-only">Twitter</span>
-                            <i class="fab fa-twitter"></i>
-                        </a>
-                        <a href="#" class="text-gray-400 hover:text-gray-500">
-                            <span class="sr-only">Instagram</span>
-                            <i class="fab fa-instagram"></i>
-                        </a>
-                        <a href="#" class="text-gray-400 hover:text-gray-500">
-                            <span class="sr-only">GitHub</span>
-                            <i class="fab fa-github"></i>
-                        </a>
-                    </div>
                 </div>
                 <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-gray-400 tracking-wider uppercase">Quick Links</h3>
-                    <ul class="space-y-2">
-                        <li><a href="{% url 'core:home' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">Home</a></li>
-                        <li><a href="{% url 'materials:browse' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">Browse Materials</a></li>
-                        <li><a href="{% url 'core:about' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">About Us</a></li>
-                        <li><a href="{% url 'core:contact' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">Contact</a></li>
-                        <li><a href="{% url 'core:faq' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">FAQ</a></li>
+                    <h3 class="text-sm font-semibold text-gray-900 dark:text-white tracking-wider uppercase">Quick Links</h3>
+                    <ul class="space-y-3">
+                        <li><a href="{% url 'core:home' %}" class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Home</a></li>
+                        <li><a href="{% url 'materials:browse' %}" class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Browse Materials</a></li>
+                        <li><a href="{% url 'core:about' %}" class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">About Us</a></li>
+                        <li><a href="{% url 'core:contact' %}" class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Contact</a></li>
                     </ul>
-                </div>
-                <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-gray-400 tracking-wider uppercase">Legal</h3>
-                    <ul class="space-y-2">
-                        <li><a href="{% url 'core:privacy' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">Privacy Policy</a></li>
-                        <li><a href="{% url 'core:terms' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">Terms of Service</a></li>
-                        <li><a href="{% url 'core:faq' %}" class="text-base text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">FAQs</a></li>
-                    </ul>
-                </div>
-                <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-gray-400 tracking-wider uppercase">Newsletter</h3>
-                    <p class="text-base text-gray-500 dark:text-gray-300">Subscribe to our newsletter for the latest updates and resources.</p>
-                    <form class="mt-4 sm:flex">
-                        <label for="email-address" class="sr-only">Email address</label>
-                        <input id="email-address" name="email" type="email" autocomplete="email" required class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-base text-gray-900 dark:bg-gray-700 dark:text-white focus:ring-primary-500 focus:border-primary-500" placeholder="Enter your email">
-                        <div class="mt-3 rounded-md shadow sm:mt-0 sm:ml-3 sm:flex-shrink-0">
-                            <button type="submit" class="w-full flex items-center justify-center px-4 py-2 border border-transparent text-base font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
-                                Subscribe
-                            </button>
-                        </div>
-                    </form>
                 </div>
             </div>
-            <div class="mt-8 border-t border-gray-200 dark:border-gray-700 pt-8 md:flex md:items-center md:justify-between">
-                <div class="flex space-x-6 md:order-2">
-                    <a href="#" class="text-gray-400 hover:text-gray-500">
-                        <span class="sr-only">Facebook</span>
-                        <i class="fab fa-facebook-f"></i>
-                    </a>
-                    <a href="#" class="text-gray-400 hover:text-gray-500">
-                        <span class="sr-only">Twitter</span>
-                        <i class="fab fa-twitter"></i>
-                    </a>
-                    <a href="#" class="text-gray-400 hover:text-gray-500">
-                        <span class="sr-only">Instagram</span>
-                        <i class="fab fa-instagram"></i>
-                    </a>
-                    <a href="#" class="text-gray-400 hover:text-gray-500">
-                        <span class="sr-only">GitHub</span>
-                        <i class="fab fa-github"></i>
-                    </a>
-                </div>
-                <p class="mt-8 text-base text-gray-400 md:mt-0 md:order-1">
-                    &copy; {% now "Y" %} BIM Resource Share. All rights reserved.
+            <div class="mt-12 pt-8 border-t border-gray-200 dark:border-gray-700">
+                <p class="text-sm text-gray-500 dark:text-gray-400 text-center">
+                    &copy; {% now "Y" %} BIM Knowledge. All rights reserved.
                 </p>
             </div>
         </div>
     </footer>
 
-    <!-- Back to top button -->
-    <button id="back-to-top" class="fixed bottom-8 right-8 bg-primary-600 text-white p-3 rounded-full shadow-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 hidden transition-opacity duration-300"
-            @click="window.scrollTo({top: 0, behavior: 'smooth'})">
-        <i class="fas fa-arrow-up"></i>
-    </button>
-
     <!-- Loading overlay -->
-    <div id="loading-overlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div id="loading-overlay" class="fixed inset-0 bg-black bg-opacity-50 items-center justify-center z-50 hidden">
         <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl text-center">
             <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary-600 mx-auto"></div>
             <p class="mt-4 text-gray-700 dark:text-gray-200">Loading...</p>
@@ -413,12 +377,14 @@
         const backToTopButton = document.getElementById('back-to-top');
         
         window.addEventListener('scroll', () => {
-            if (window.pageYOffset > 300) {
-                backToTopButton.classList.remove('hidden');
-                backToTopButton.classList.add('block');
-            } else {
-                backToTopButton.classList.remove('block');
-                backToTopButton.classList.add('hidden');
+            if (backToTopButton) {
+                if (window.pageYOffset > 300) {
+                    backToTopButton.classList.remove('hidden');
+                    backToTopButton.classList.add('block');
+                } else {
+                    backToTopButton.classList.remove('block');
+                    backToTopButton.classList.add('hidden');
+                }
             }
         });
         
@@ -444,6 +410,156 @@
             });
         }
         
+        // Real-time post updates using polling (works without Redis/WebSocket)
+        {% if user.is_authenticated %}
+        let postStatsCache = {};
+        let pollingInterval = null;
+        let isPolling = false;
+
+        function updateLikeCount(postId, likeCount) {
+            const likeCountEl = document.getElementById(`like-count-${postId}`);
+            if (likeCountEl) {
+                likeCountEl.textContent = `${likeCount} ${likeCount === 1 ? 'like' : 'likes'}`;
+            }
+        }
+
+        function updateCommentCount(postId, commentCount) {
+            const commentCountEl = document.getElementById(`comment-count-${postId}`);
+            if (commentCountEl) {
+                commentCountEl.textContent = `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`;
+            }
+        }
+
+        async function pollPostStats() {
+            if (isPolling) return;
+            isPolling = true;
+
+            try {
+                // Get all visible post IDs
+                const postElements = document.querySelectorAll('[id^="like-count-"]');
+                const postIds = Array.from(postElements).map(el => {
+                    const match = el.id.match(/like-count-(\d+)/);
+                    return match ? match[1] : null;
+                }).filter(id => id !== null);
+
+                if (postIds.length === 0) {
+                    isPolling = false;
+                    return;
+                }
+
+                // Fetch stats for all posts
+                const response = await fetch(`/api/posts/stats/?ids=${postIds.join(',')}`, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    // Update each post's stats if changed
+                    data.posts.forEach(post => {
+                        const cached = postStatsCache[post.id];
+                        
+                        if (!cached || cached.like_count !== post.like_count) {
+                            updateLikeCount(post.id, post.like_count);
+                            postStatsCache[post.id] = post;
+                        }
+                        
+                        if (!cached || cached.comment_count !== post.comment_count) {
+                            updateCommentCount(post.id, post.comment_count);
+                            postStatsCache[post.id] = post;
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Error polling post stats:', error);
+            } finally {
+                isPolling = false;
+            }
+        }
+
+        // Start polling when on feed or explore pages
+        function startPostPolling() {
+            const currentPath = window.location.pathname;
+            if (currentPath.includes('/feed/') || currentPath.includes('/explore/')) {
+                console.log('📊 Starting real-time post updates polling');
+                
+                // Poll every 3 seconds
+                pollingInterval = setInterval(pollPostStats, 3000);
+                
+                // Initial poll
+                pollPostStats();
+            }
+        }
+
+        // Stop polling when leaving page
+        function stopPostPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+                console.log('⏹️ Stopped post updates polling');
+            }
+        }
+
+        // Start polling when page loads
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startPostPolling);
+        } else {
+            startPostPolling();
+        }
+
+        // Stop polling when page unloads
+        window.addEventListener('beforeunload', stopPostPolling);
+
+        // Restart polling when page becomes visible
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) {
+                startPostPolling();
+            } else {
+                stopPostPolling();
+            }
+        });
+        
+        // Notification count polling
+        async function updateNotificationCount() {
+            try {
+                const response = await fetch('/api/notifications/unread-count/', {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const badge = document.getElementById('notification-badge');
+                    
+                    if (badge) {
+                        if (data.count > 0) {
+                            badge.textContent = data.count;
+                            badge.style.display = 'inline-flex';
+                        } else {
+                            badge.style.display = 'none';
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('Error fetching notification count:', error);
+            }
+        }
+        
+        // Update notification count every 10 seconds
+        setInterval(updateNotificationCount, 10000);
+        
+        // Initial update
+        updateNotificationCount();
+        {% endif %}
+        
     </script>
+    
+    <!-- Report Modal (Global) -->
+    {% if user.is_authenticated %}
+    {% include 'core/partials/report_modal.html' %}
+    {% endif %}
 </body>
 </html>

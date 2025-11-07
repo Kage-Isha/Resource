@@ -71,12 +71,15 @@ class RedisClient:
         if not self.redis:
             return False
         try:
+            from django.conf import settings
+            cache_limit = getattr(settings, 'CHAT_MESSAGE_CACHE_LIMIT', 100)
+            
             key = f"conversation:messages:{conversation_id}"
             # Add message to sorted set with timestamp as score
             timestamp = datetime.now().timestamp()
             self.redis.zadd(key, {json.dumps(message_data): timestamp})
-            # Keep only last 100 messages
-            self.redis.zremrangebyrank(key, 0, -101)
+            # Keep only last N messages (from settings)
+            self.redis.zremrangebyrank(key, 0, -(cache_limit + 1))
             # Set expiration
             self.redis.expire(key, expire_seconds)
             return True
@@ -98,11 +101,15 @@ class RedisClient:
             return []
     
     # Typing Indicators
-    def set_typing(self, conversation_id: int, user_id: int, expire_seconds: int = 5):
+    def set_typing(self, conversation_id: int, user_id: int, expire_seconds: int = None):
         """Set typing indicator with auto-expiration"""
         if not self.redis:
             return False
         try:
+            from django.conf import settings
+            if expire_seconds is None:
+                expire_seconds = getattr(settings, 'CHAT_TYPING_INDICATOR_EXPIRE', 5)
+            
             key = f"conversation:typing:{conversation_id}"
             self.redis.setex(f"{key}:{user_id}", expire_seconds, "1")
             return True

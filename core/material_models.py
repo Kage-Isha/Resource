@@ -25,6 +25,73 @@ SEMESTER_CHOICES = [
     ('8', 'Semester 8'),
 ]
 
+# TU BIM Course choices by semester
+BIM_COURSES = {
+    '1': [
+        ('IT 232', 'C Programming'),
+        ('MTH 204', 'Basic Mathematics'),
+        ('ENG206', 'English I'),
+        ('MGT 231', 'Foundation of Business Management'),
+        ('IT 231', 'Foundation of Information Technology'),
+    ],
+    '2': [
+        ('ENG 203', 'Business Communications'),
+        ('IT 233', 'Digital Logic'),
+        ('IT 235', 'Discrete Structure'),
+        ('IT 234', 'Object Oriented Programming with Java'),
+        ('MGT 241', 'Organizational Behavior & Human Resource Management'),
+    ],
+    '3': [
+        ('STT 201', 'Business Statistics'),
+        ('IT 238', 'Data Structure and Algorithms'),
+        ('ACC 201', 'Financial Accounting'),
+        ('IT 236', 'Microprocessor and Computer Architecture'),
+        ('IT 237', 'Web Technology I'),
+    ],
+    '4': [
+        ('IT 240', 'Business Data Communication and Networking'),
+        ('ACC 202', 'Cost and Management Accounting'),
+        ('IT220', 'Database Management System'),
+        ('ECO 206', 'Economics for Business'),
+        ('IT 241', 'Operating System'),
+        ('IT 239', 'Web Technology II'),
+    ],
+    '5': [
+        ('IT 228', 'Artificial Intelligence'),
+        ('MKT201', 'Fundamentals of Marketing'),
+        ('IT 244', 'Information Security'),
+        ('IT 243', 'Programming with Python'),
+        ('IT 242', 'Software Design and Development'),
+    ],
+    '6': [
+        ('MGT 236', 'Business Environment'),
+        ('IT 245', 'Business Information Systems'),
+        ('RCH 201', 'Business Research Methods'),
+        ('FIN 229', 'Fundamentals of Corporate Finance'),
+        ('IT 246', 'IT Ethics and Cybersecurity'),
+        ('IT 352', 'Project'),
+    ],
+    '7': [
+        ('IT 247', 'E-Commerce and Internet Marketing'),
+        ('Elective', 'Elective I'),
+        ('MGT 205', 'Operations Management'),
+        ('SOC 203', 'Sociology for Business Management'),
+        ('MGT 240', 'Strategic Management'),
+    ],
+    '8': [
+        ('IT 249', 'Business Intelligence'),
+        ('IT 250', 'Digital Economy'),
+        ('IT230', 'Economics of Information and Communication'),
+        ('Elective', 'Elective II'),
+        ('IT 350', 'Internship'),
+    ],
+}
+
+# Flatten all courses for general search/filter
+ALL_BIM_COURSES = []
+for semester, courses in BIM_COURSES.items():
+    ALL_BIM_COURSES.extend(courses)
+
 # Request status choices
 REQUEST_STATUS_CHOICES = [
     ('pending', 'Pending'),
@@ -61,7 +128,7 @@ class StudyMaterial(models.Model):
     )
     
     # Material details
-    title = models.CharField(max_length=255, help_text="Title of the book/material")
+    title = models.CharField(max_length=255, blank=True, help_text="Title of the material (optional for books, required for PDFs)")
     description = models.TextField(blank=True, help_text="Description or notes about the material")
     material_type = models.CharField(
         max_length=10,
@@ -75,8 +142,11 @@ class StudyMaterial(models.Model):
         choices=SEMESTER_CHOICES,
         help_text="Semester for which this material is relevant"
     )
-    course = models.CharField(max_length=255, help_text="Course name (e.g., Computer Science, Engineering)")
-    subject = models.CharField(max_length=255, blank=True, help_text="Specific subject (e.g., Data Structures)")
+    course_code = models.CharField(max_length=50, default='N/A', help_text="Course code (e.g., IT 238)")
+    course_name = models.CharField(max_length=255, default='Not Specified', help_text="Course name (e.g., Data Structure and Algorithms)")
+    # Legacy field - kept for backward compatibility
+    course = models.CharField(max_length=255, blank=True, help_text="Legacy course field")
+    subject = models.CharField(max_length=255, blank=True, help_text="Legacy subject field")
     
     # For physical books
     book_image = models.ImageField(
@@ -144,12 +214,17 @@ class StudyMaterial(models.Model):
         """Auto-populate location from donor's profile"""
         try:
             if not self.latitude or not self.longitude:
-                # Get location from donor's profile
-                if hasattr(self.donor, 'latitude') and hasattr(self.donor, 'longitude'):
-                    self.latitude = self.donor.latitude
-                    self.longitude = self.donor.longitude
-                if hasattr(self.donor, 'address'):
-                    self.location_address = self.donor.address
+                # Get location from donor's user_location
+                if hasattr(self.donor, 'user_location'):
+                    try:
+                        user_loc = self.donor.user_location
+                        if user_loc.latitude and user_loc.longitude:
+                            self.latitude = user_loc.latitude
+                            self.longitude = user_loc.longitude
+                        if user_loc.address:
+                            self.location_address = user_loc.address
+                    except Exception:
+                        pass
             
             # Validate that book has image and PDF has file
             if self.material_type == 'book' and not self.book_image:
@@ -165,33 +240,48 @@ class StudyMaterial(models.Model):
     def calculate_distance(lat1, lon1, lat2, lon2):
         """
         Calculate distance between two points using Haversine formula
-        Returns distance in kilometers
+        
+        Args:
+            lat1, lon1: Origin coordinates
+            lat2, lon2: Destination coordinates
+        
+        Returns:
+            Distance in kilometers (straight-line distance)
         """
+        from math import radians, sin, cos, sqrt, atan2
+        
         if not all([lat1, lon1, lat2, lon2]):
             return None
         
-        # Radius of Earth in kilometers
-        R = 6371.0
+        # Haversine formula
+        R = 6371.0  # Earth radius in km
         
-        # Convert to radians
         lat1_rad = radians(lat1)
         lon1_rad = radians(lon1)
         lat2_rad = radians(lat2)
         lon2_rad = radians(lon2)
         
-        # Differences
         dlat = lat2_rad - lat1_rad
         dlon = lon2_rad - lon1_rad
         
-        # Haversine formula
         a = sin(dlat / 2)**2 + cos(lat1_rad) * cos(lat2_rad) * sin(dlon / 2)**2
         c = 2 * atan2(sqrt(a), sqrt(1 - a))
         
         distance = R * c
+        
         return distance
     
-    def is_within_radius(self, user_lat, user_lon, radius_km=5):
-        """Check if material is within specified radius of user's location"""
+    def is_within_radius(self, user_lat, user_lon, radius_km=1.9):
+        """
+        Check if material is within specified radius of user's location
+        
+        Args:
+            user_lat, user_lon: User's coordinates
+            radius_km: Radius in kilometers (default: 1.9)
+        
+        Returns:
+            Boolean indicating if within radius
+        """
         if not self.latitude or not self.longitude:
             return False
         
@@ -203,7 +293,15 @@ class StudyMaterial(models.Model):
         return distance is not None and distance <= radius_km
     
     def get_distance_from(self, user_lat, user_lon):
-        """Get distance from user's location"""
+        """
+        Get distance from user's location
+        
+        Args:
+            user_lat, user_lon: User's coordinates
+        
+        Returns:
+            Distance in kilometers (straight-line distance)
+        """
         return self.calculate_distance(
             self.latitude, self.longitude,
             user_lat, user_lon
@@ -246,6 +344,8 @@ class MaterialRequest(models.Model):
         blank=True,
         related_name='material_requests'
     )
+    chat_active = models.BooleanField(default=False, help_text="Is the temporary chat room active?")
+    chat_closed_at = models.DateTimeField(null=True, blank=True, help_text="When chat was closed")
     
     # Feedback from requester
     requester_feedback = models.TextField(blank=True, help_text="Feedback from requester after receiving")
@@ -269,20 +369,19 @@ class MaterialRequest(models.Model):
         return f"{self.requester.username} requests {self.material.title} - {self.status}"
     
     def approve(self):
-        """Approve the request and create conversation"""
+        """Approve the request and create temporary chat conversation"""
         from .models import Conversation
         
         try:
             self.status = 'approved'
             self.responded_at = timezone.now()
+            self.chat_active = True  # Activate temporary chat
             
-            # Create conversation between donor and requester
-            conversation, created = Conversation.get_or_create_conversation(
-                self.material.donor,
-                self.requester
-            )
-            
-            if conversation:
+            # Only create a new conversation if one doesn't exist
+            # This preserves existing messages
+            if not self.conversation:
+                conversation = Conversation.objects.create()
+                conversation.participants.add(self.material.donor, self.requester)
                 self.conversation = conversation
             
             self.save()
@@ -303,15 +402,23 @@ class MaterialRequest(models.Model):
             return True
         except Exception as e:
             print(f"Error approving request: {e}")
+            import traceback
+            traceback.print_exc()
             return False
     
     def reject(self):
-        """Reject the request"""
+        """Reject the request and close chat"""
         try:
             was_approved = self.status == 'approved'
             
             self.status = 'rejected'
             self.responded_at = timezone.now()
+            
+            # Close chat if it was active
+            if self.chat_active:
+                self.chat_active = False
+                self.chat_closed_at = timezone.now()
+            
             self.save()
             
             # If this was the approved request, reactivate material and restore pending requests
@@ -350,14 +457,26 @@ class MaterialRequest(models.Model):
             return False
     
     def mark_received(self, feedback='', rating=None):
-        """Mark as received by requester (successful handover)"""
+        """Mark as received by requester (successful handover) and close chat"""
         try:
             self.status = 'received'
             self.received_at = timezone.now()
             self.requester_feedback = feedback
             self.requester_rating = rating
             self.feedback_submitted_at = timezone.now() if feedback else None
+            
+            # Close chat
+            if self.chat_active:
+                self.chat_active = False
+                self.chat_closed_at = timezone.now()
+            
             self.save()
+            
+            # Delete temporary conversation
+            if self.conversation:
+                self.conversation.delete()
+                self.conversation = None
+                self.save()
             
             # Increment donor's successful donation count
             donor = self.material.donor
@@ -393,7 +512,19 @@ class MaterialRequest(models.Model):
             self.received_at = timezone.now()
             self.requester_feedback = feedback
             self.feedback_submitted_at = timezone.now() if feedback else None
+            
+            # Close chat
+            if self.chat_active:
+                self.chat_active = False
+                self.chat_closed_at = timezone.now()
+            
             self.save()
+            
+            # Delete temporary conversation
+            if self.conversation:
+                self.conversation.delete()
+                self.conversation = None
+                self.save()
             
             # Make material available again
             self.material.has_approved_request = False

@@ -1,100 +1,274 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Explore - BIM Resource Share{% endblock %}
+{% block title %}Explore - BIM Knowledge{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('search-input');
+    const suggestionsDropdown = document.getElementById('suggestions-dropdown');
+    let debounceTimer;
+
+    if (!searchInput || !suggestionsDropdown) {
+        console.error('Search elements not found');
+        return;
+    }
+
+    searchInput.addEventListener('input', function(e) {
+        clearTimeout(debounceTimer);
+        const query = e.target.value.trim();
+
+        console.log('Search query:', query);
+
+        if (query.length < 1) {
+            suggestionsDropdown.style.display = 'none';
+            suggestionsDropdown.innerHTML = '';
+            return;
+        }
+
+        debounceTimer = setTimeout(() => {
+            console.log('Fetching suggestions for:', query);
+            fetch(`/api/search-suggestions/?q=${encodeURIComponent(query)}`)
+                .then(response => {
+                    console.log('Response status:', response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Received data:', data);
+                    if (data.users && data.users.length > 0) {
+                        displaySuggestions(data.users);
+                    } else {
+                        suggestionsDropdown.innerHTML = '<div class="px-4 py-3 text-sm text-gray-500">No users found</div>';
+                        suggestionsDropdown.style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching suggestions:', error);
+                    suggestionsDropdown.style.display = 'none';
+                });
+        }, 200);
+    });
+
+    function displaySuggestions(users) {
+        console.log('Displaying suggestions:', users);
+        suggestionsDropdown.innerHTML = users.map(user => `
+            <a href="/profile/${user.username}/" class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors block">
+                ${user.profile_picture 
+                    ? `<img src="${user.profile_picture}" alt="${user.username}" class="w-10 h-10 rounded-full object-cover">`
+                    : `<div class="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold text-sm">
+                        ${user.initials}
+                    </div>`
+                }
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">${user.username}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 truncate">${user.full_name || ''}</p>
+                </div>
+            </a>
+        `).join('');
+        suggestionsDropdown.style.display = 'block';
+    }
+
+    // Hide suggestions when clicking outside
+    document.addEventListener('click', function(e) {
+        if (!searchInput.contains(e.target) && !suggestionsDropdown.contains(e.target)) {
+            suggestionsDropdown.style.display = 'none';
+        }
+    });
+
+    // Show suggestions when focusing on input if there's already text
+    searchInput.addEventListener('focus', function() {
+        if (searchInput.value.trim().length >= 1 && suggestionsDropdown.innerHTML) {
+            suggestionsDropdown.style.display = 'block';
+        }
+    });
+    
+    // Handle follow/unfollow buttons in search results
+    document.querySelectorAll('.follow-btn-explore').forEach(button => {
+        button.addEventListener('click', async function() {
+            const username = this.dataset.username;
+            const isFollowing = this.dataset.following === 'true';
+            const url = isFollowing 
+                ? `/users/${username}/unfollow/`
+                : `/users/${username}/follow/`;
+            
+            // Disable button during request
+            this.disabled = true;
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken'),
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const btnText = this.querySelector('.btn-text');
+                    
+                    // Update button state
+                    if (data.following) {
+                        this.dataset.following = 'true';
+                        this.className = 'follow-btn-explore inline-flex items-center px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 disabled:opacity-50 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600';
+                        btnText.textContent = 'Following';
+                    } else {
+                        this.dataset.following = 'false';
+                        this.className = 'follow-btn-explore inline-flex items-center px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 disabled:opacity-50 border-2 border-primary-600 text-primary-600 bg-white hover:bg-gray-50';
+                        btnText.textContent = 'Follow';
+                    }
+                    
+                    // Show toast notification
+                    showToast(data.message || (data.following ? 'Now following!' : 'Unfollowed'), 'success');
+                } else {
+                    const data = await response.json();
+                    showToast(data.error || 'An error occurred', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Network error. Please try again.', 'error');
+            } finally {
+                this.disabled = false;
+            }
+        });
+    });
+    
+    // Helper functions
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white z-50 transform transition-all duration-300 ${
+            type === 'success' ? 'bg-green-500' : 'bg-red-500'
+        }`;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+});
+</script>
+{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
-    <!-- Search Bar -->
-    <div class="mb-6">
-        <form method="get" action="{% url 'core:explore' %}" class="relative">
-            <div class="relative">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <i class="fas fa-search text-gray-400"></i>
-                </div>
-                <input type="text" 
-                       name="search" 
-                       value="{{ search_query }}"
-                       placeholder="Search people by username or name..." 
-                       class="block w-full pl-10 pr-3 py-3 border border-gray-300 dark:border-gray-600 rounded-lg leading-5 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm">
-            </div>
-        </form>
-    </div>
-
-    <!-- Search Results -->
-    {% if search_query %}
-    <div class="mb-6">
-        <div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg overflow-hidden">
-            <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                    Search Results for "{{ search_query }}"
-                </h2>
-            </div>
-            
-            {% if search_results %}
-            <div class="divide-y divide-gray-200 dark:divide-gray-700">
-                {% for user in search_results %}
-                <div class="px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                    <div class="flex items-center justify-between">
-                        <!-- User Info -->
-                        <a href="{% url 'core:profile' user.username %}" class="flex items-center gap-3 flex-1 min-w-0">
-                            {% if user.profile_picture %}
-                                <img src="{{ user.profile_picture.url }}" alt="{{ user.username }}" class="w-12 h-12 rounded-full object-cover">
-                            {% else %}
-                                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white font-semibold">
-                                    {{ user.get_initials }}
-                                </div>
-                            {% endif %}
-                            <div class="flex-1 min-w-0">
-                                <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ user.username }}</p>
-                                {% if user.get_full_name %}
-                                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ user.get_full_name }}</p>
-                                {% endif %}
-                            </div>
-                        </a>
-
-                        <!-- Follow/Unfollow Button -->
-                        {% if user.is_following %}
-                        <form method="post" action="{% url 'core:unfollow_user' user.username %}">
-                            {% csrf_token %}
-                            <button type="submit" class="inline-flex items-center px-4 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition-all">
-                                Following
-                            </button>
-                        </form>
-                        {% else %}
-                        <form method="post" action="{% url 'core:follow_user' user.username %}">
-                            {% csrf_token %}
-                            <button type="submit" class="inline-flex items-center px-4 py-1.5 border-2 border-primary-600 rounded-lg text-xs font-semibold text-gray-900 dark:text-white bg-primary-600 hover:bg-primary-700 transition-all">
-                                Follow
-                            </button>
-                        </form>
-                        {% endif %}
+<div class="flex flex-col lg:flex-row gap-6 px-4 py-6 max-w-7xl mx-auto">
+    <!-- Left Sidebar - Search Section -->
+    <div class="w-full lg:w-80 lg:flex-shrink-0">
+        <div class="lg:sticky lg:top-20">
+            <!-- Search Bar -->
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Search Users</h3>
+                <form method="get" action="{% url 'core:explore' %}" id="search-form">
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-search text-gray-400"></i>
+                        </div>
+                        <input type="text" 
+                               name="search" 
+                               id="search-input"
+                               value="{{ search_query }}"
+                               placeholder="Search people..." 
+                               autocomplete="off"
+                               class="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg leading-5 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm">
                     </div>
+                </form>
+                
+                <!-- Search Suggestions Dropdown -->
+                <div id="suggestions-dropdown" style="display: none;" class="mt-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 max-h-80 overflow-y-auto">
+                    <!-- Suggestions will be inserted here -->
                 </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Content - Posts -->
+    <div class="flex-1 w-full lg:max-w-2xl">
+        <!-- Search Results -->
+        {% if search_query %}
+        <div class="mb-6">
+            <div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg overflow-hidden">
+                <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                    <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                        Search Results for "{{ search_query }}"
+                    </h2>
+                </div>
+                
+                {% if search_results %}
+                <div class="divide-y divide-gray-200 dark:divide-gray-700">
+                    {% for user in search_results %}
+                    <div class="px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                        <div class="flex items-center justify-between">
+                            <!-- User Info -->
+                            <a href="{% url 'core:profile' user.username %}" class="flex items-center gap-3 flex-1 min-w-0">
+                                {% if user.profile_picture %}
+                                    <img src="{{ user.profile_picture.url }}" alt="{{ user.username }}" class="w-12 h-12 rounded-full object-cover">
+                                {% else %}
+                                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-gray-600 font-semibold">
+                                        {{ user.get_initials }}
+                                    </div>
+                                {% endif %}
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ user.username }}</p>
+                                    {% if user.get_full_name %}
+                                    <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ user.get_full_name }}</p>
+                                    {% endif %}
+                                </div>
+                            </a>
+
+                            <!-- Follow/Unfollow Button -->
+                            <button 
+                                class="follow-btn-explore inline-flex items-center px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 disabled:opacity-50 {% if user.is_following %}border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600{% else %}border-2 border-primary-600 text-primary-600 bg-white hover:bg-gray-50{% endif %}"
+                                data-username="{{ user.username }}"
+                                data-following="{{ user.is_following|yesno:'true,false' }}">
+                                <span class="btn-text">{% if user.is_following %}Following{% else %}Follow{% endif %}</span>
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="px-4 py-8 text-center">
+                    <i class="fas fa-user-slash text-4xl text-gray-300 dark:text-gray-600 mb-3"></i>
+                    <p class="text-gray-500 dark:text-gray-400">No users found matching "{{ search_query }}"</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+            {% if search_query %}All Posts{% else %}Explore{% endif %}
+        </h1>
+        <p class="text-gray-600 dark:text-gray-400 mb-6">Discover posts from the community</p>
+
+        <!-- Posts Feed -->
+        {% if posts %}
+            <div class="space-y-6 overflow-y-auto" style="max-height: calc(100vh - 300px); min-height: 400px;">
+                {% for post in posts %}
+                    <div class="min-h-[400px] mb-6">
+                        {% include 'core/partials/post_card.html' with post=post %}
+                    </div>
                 {% endfor %}
             </div>
-            {% else %}
-            <div class="px-4 py-8 text-center">
-                <i class="fas fa-user-slash text-4xl text-gray-300 dark:text-gray-600 mb-3"></i>
-                <p class="text-gray-500 dark:text-gray-400">No users found matching "{{ search_query }}"</p>
-            </div>
-            {% endif %}
-        </div>
-    </div>
-    {% endif %}
-
-    <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-6">
-        {% if search_query %}All Posts{% else %}Explore{% endif %}
-    </h1>
-    <p class="text-gray-600 dark:text-gray-400">Discover posts from the community</p>
-
-    <!-- Posts Feed -->
-    {% if posts %}
-        <div class="space-y-6">
-            {% for post in posts %}
-                {% include 'core/partials/post_card.html' with post=post %}
-            {% endfor %}
-        </div>
         
         <!-- Pagination -->
         {% if is_paginated %}

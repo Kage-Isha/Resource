@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Server Error - BIM Knowledge{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4 py-16">
+    <div class="max-w-md w-full text-center">
+        <div class="mb-8">
+            <i class="fas fa-server text-red-500 text-6xl mb-4"></i>
+            <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-2">500</h1>
+            <h2 class="text-2xl font-semibold text-gray-700 dark:text-gray-300 mb-4">Server Error</h2>
+            <p class="text-gray-600 dark:text-gray-400 mb-8">
+                Oops! Something went wrong on our end. We're working to fix it.
+            </p>
+        </div>
+        
+        <div class="space-y-3">
+            <a href="{% url 'core:feed' %}" 
+               class="block w-full bg-primary-600 hover:bg-primary-700 text-gray-600 font-semibold py-3 px-6 rounded-lg transition duration-300">
+                <i class="fas fa-home mr-2"></i>
+                Go to Home
+            </a>
+            <button onclick="window.location.reload()" 
+                    class="block w-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold py-3 px-6 rounded-lg transition duration-300">
+                <i class="fas fa-redo mr-2"></i>
+                Try Again
+            </button>
+            <button onclick="window.history.back()" 
+                    class="block w-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 font-semibold py-3 px-6 rounded-lg transition duration-300">
+                <i class="fas fa-arrow-left mr-2"></i>
+                Go Back
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

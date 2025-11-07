@@ -24,11 +24,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-n!)1o5ooag3^w)@dv&j&*i^$avsm8lx8d0t*3b_7sus2+vkt*0')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv('DEBUG', 'True').lower() == 'true'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
-# Application definition
 # Application definition
 INSTALLED_APPS = [
     'daphne',  # Must be first for Channels
@@ -104,10 +103,19 @@ CHANNEL_LAYERS = {
 }
 
 # Database
+# PostgreSQL Configuration
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.getenv('DB_NAME', 'bim_resource_share'),
+        'USER': os.getenv('DB_USER', 'postgres'),
+        'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
+        'HOST': os.getenv('DB_HOST', 'localhost'),
+        'PORT': os.getenv('DB_PORT', '5432'),
+        'OPTIONS': {
+            'connect_timeout': 10,
+        },
+        'CONN_MAX_AGE': 600,  # Connection pooling (10 minutes)
     }
 }
 
@@ -158,9 +166,9 @@ AUTH_USER_MODEL = 'accounts.CustomUser'
 
 # Authentication settings
 AUTHENTICATION_BACKENDS = [
-    'accounts.backends.EmailBackend',  # Custom backend for email/username login
+    'accounts.backends.EmailBackend',  # Custom backend for email/username login (case-sensitive)
     'django.contrib.auth.backends.ModelBackend',
-    'allauth.account.auth_backends.AuthenticationBackend',
+    # 'allauth.account.auth_backends.AuthenticationBackend',  # Disabled - uses case-insensitive email
 ]
 
 # Allauth settings
@@ -190,6 +198,9 @@ GEOPY_USER_AGENT = 'bim_resource_share/1.0'
 # Google Maps API Key
 GOOGLE_MAPS_API_KEY = os.getenv('GOOGLE_MAPS_API_KEY', '')
 
+# Message Encryption Key for AES-256-GCM
+MESSAGE_ENCRYPTION_KEY = os.getenv('MESSAGE_ENCRYPTION_KEY', '')
+
 # Django REST Framework
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
@@ -206,6 +217,13 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ],
+    # Enable browsable API for debugging
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ],
+    # Return JSON errors instead of HTML redirects
+    'EXCEPTION_HANDLER': 'rest_framework.views.exception_handler',
 }
 
 # JWT Settings
@@ -254,6 +272,45 @@ CHANNEL_LAYERS_CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
 ]
 
+# Chat Configuration
+CHAT_MESSAGE_CACHE_LIMIT = 100  # Number of messages to cache in Redis
+CHAT_RATE_LIMIT = 30  # Messages per minute
+CHAT_TYPING_INDICATOR_EXPIRE = 5  # Seconds
+
+# Logging Configuration
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+    'loggers': {
+        'core.middleware': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'core.consumers': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
+
 # Security settings for production (currently disabled for development)
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
@@ -262,7 +319,9 @@ if not DEBUG:
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
+    # Disable CORS_ALLOW_ALL_ORIGINS in production
+    CORS_ALLOW_ALL_ORIGINS = False
 else:
-    # Development settings
+    # Development settings - WARNING: This allows all origins
     CORS_ALLOW_ALL_ORIGINS = True
 
