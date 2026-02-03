@@ -122,11 +122,16 @@
                 <div class="pt-4 border-t border-gray-200 dark:border-gray-700">
                     {% if request.status == 'pending' %}
                         <div class="flex gap-2">
-                            <button onclick="approveRequest({{ request.id }})" class="flex-1 bg-green-600 hover:bg-green-700 text-gray-600 font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                            <button onclick="approveRequest({{ request.id }})" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
                                 <i class="fas fa-check"></i> Approve & Start Chat
                             </button>
-                            <button onclick="rejectRequest({{ request.id }})" class="flex-1 bg-red-600 hover:bg-red-700 text-gray-600 font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                            <button onclick="rejectRequest({{ request.id }})" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
                                 <i class="fas fa-times"></i> Reject
+                            </button>
+                            <button onclick="openReportModal('material_request', {{ request.id }}, '{{ request.requester.username }}')" 
+                                    class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-all"
+                                    title="Report this request">
+                                <i class="fas fa-flag text-gray-500 dark:text-gray-400"></i>
                             </button>
                         </div>
                     {% elif request.status == 'approved' %}
@@ -143,18 +148,32 @@
                             </div>
                         {% endif %}
                     {% elif request.status == 'completed' %}
-                        <div class="text-center text-sm text-gray-600 dark:text-gray-400 py-2">
-                            <i class="fas fa-info-circle"></i> Waiting for requester to confirm receipt
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-center text-sm text-gray-600 dark:text-gray-400 py-2 flex-1">
+                                <i class="fas fa-info-circle"></i> Waiting for requester to confirm receipt
+                            </div>
+                            <button onclick="openReportModal('material_request', {{ request.id }}, '{{ request.requester.username }}')" 
+                                    class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-all"
+                                    title="Report an issue with this exchange">
+                                <i class="fas fa-flag text-gray-500 dark:text-gray-400"></i>
+                            </button>
                         </div>
                     {% elif request.status == 'received' %}
                         <div class="text-center text-sm text-green-600 py-2 mb-3">
                             <i class="fas fa-check-circle"></i> Successfully completed! Chat closed.
                         </div>
-                        {% if request.requester_feedback %}
-                        <button onclick="viewFeedback({{ request.id }})" class="w-full bg-gray-600 hover:bg-gray-700 text-gray-600 font-medium py-2 px-4 rounded-lg transition duration-300">
-                            <i class="fas fa-comment"></i> View Feedback
-                        </button>
-                        {% endif %}
+                        <div class="flex gap-2">
+                            {% if request.requester_feedback %}
+                            <button onclick="viewFeedback({{ request.id }})" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300">
+                                <i class="fas fa-comment"></i> View Feedback
+                            </button>
+                            {% endif %}
+                            <button onclick="openReportModal('material_request', {{ request.id }}, '{{ request.requester.username }}')" 
+                                    class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-all"
+                                    title="Report an issue">
+                                <i class="fas fa-flag text-gray-500 dark:text-gray-400"></i>
+                            </button>
+                        </div>
                     {% elif request.status == 'rejected' %}
                         <div class="text-center text-sm text-red-600 py-2">
                             <i class="fas fa-times-circle"></i> Request rejected. Chat closed.

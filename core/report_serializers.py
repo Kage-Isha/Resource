@@ -3,6 +3,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import F
 from .report_models import Report, ReportStatistics
 from .models import Post, Message
+from .material_models import StudyMaterial, MaterialRequest
 from accounts.models import CustomUser
 
 
@@ -22,6 +23,8 @@ class ReportSerializer(serializers.ModelSerializer):
     post_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     message_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     profile_username = serializers.CharField(write_only=True, required=False, allow_null=True)
+    material_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
+    material_request_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     
     class Meta:
         model = Report
@@ -32,7 +35,7 @@ class ReportSerializer(serializers.ModelSerializer):
             'description', 'screenshot', 'reported_message_text',
             'status', 'status_display', 'reviewed_by', 'reviewed_at',
             'admin_notes', 'action_taken', 'created_at', 'updated_at',
-            'post_id', 'message_id', 'profile_username'
+            'post_id', 'message_id', 'profile_username', 'material_id', 'material_request_id'
         ]
         read_only_fields = [
             'id', 'reporter', 'reported_user', 'status', 'reviewed_by',
@@ -74,27 +77,31 @@ class ReportSerializer(serializers.ModelSerializer):
         return value
     
     def validate(self, data):
-        """Validate that exactly one of post_id, message_id, or profile_username is provided."""
+        """Validate that exactly one of post_id, message_id, profile_username, material_id, or material_request_id is provided."""
         post_id = data.get('post_id')
         message_id = data.get('message_id')
         profile_username = data.get('profile_username')
+        material_id = data.get('material_id')
+        material_request_id = data.get('material_request_id')
         report_type = data.get('report_type')
         
         # Count how many are provided
         provided_count = sum([
             post_id is not None,
             message_id is not None,
-            profile_username is not None
+            profile_username is not None,
+            material_id is not None,
+            material_request_id is not None
         ])
         
         if provided_count == 0:
             raise serializers.ValidationError(
-                "You must provide either post_id, message_id, or profile_username."
+                "You must provide either post_id, message_id, profile_username, material_id, or material_request_id."
             )
         
         if provided_count > 1:
             raise serializers.ValidationError(
-                "You can only report one item at a time. Provide only one of: post_id, message_id, or profile_username."
+                "You can only report one item at a time. Provide only one of: post_id, message_id, profile_username, material_id, or material_request_id."
             )
         
         # Validate report_type matches the provided ID
@@ -109,6 +116,14 @@ class ReportSerializer(serializers.ModelSerializer):
         if profile_username and report_type != 'profile':
             raise serializers.ValidationError(
                 "report_type must be 'profile' when providing profile_username."
+            )
+        if material_id and report_type != 'material':
+            raise serializers.ValidationError(
+                "report_type must be 'material' when providing material_id."
+            )
+        if material_request_id and report_type != 'material_request':
+            raise serializers.ValidationError(
+                "report_type must be 'material_request' when providing material_request_id."
             )
         
         # Validate that the reported item exists
@@ -135,6 +150,36 @@ class ReportSerializer(serializers.ModelSerializer):
             except CustomUser.DoesNotExist:
                 raise serializers.ValidationError({"profile_username": "User not found."})
         
+        elif material_id:
+            try:
+                material = StudyMaterial.objects.get(id=material_id)
+                data['_material'] = material
+                data['_reported_user'] = material.donor
+            except StudyMaterial.DoesNotExist:
+                raise serializers.ValidationError({"material_id": "Material not found."})
+        
+        elif material_request_id:
+            try:
+                material_request = MaterialRequest.objects.get(id=material_request_id)
+                data['_material_request'] = material_request
+                # For material requests, the reported user depends on context
+                # If reporting the requester's behavior, report the requester
+                # If reporting the donor's behavior, report the donor
+                # We'll determine this from the reporter's perspective
+                request = self.context.get('request')
+                if request:
+                    if request.user == material_request.material.donor:
+                        # Donor is reporting the requester
+                        data['_reported_user'] = material_request.requester
+                    else:
+                        # Requester is reporting the donor
+                        data['_reported_user'] = material_request.material.donor
+                else:
+                    # Default to requester if no context
+                    data['_reported_user'] = material_request.requester
+            except MaterialRequest.DoesNotExist:
+                raise serializers.ValidationError({"material_request_id": "Material request not found."})
+        
         # Prevent self-reporting
         request = self.context.get('request')
         if request and data['_reported_user'] == request.user:
@@ -151,12 +196,16 @@ class ReportSerializer(serializers.ModelSerializer):
         # Extract the temporary fields
         post = validated_data.pop('_post', None)
         message = validated_data.pop('_message', None)
+        material = validated_data.pop('_material', None)
+        material_request = validated_data.pop('_material_request', None)
         reported_user = validated_data.pop('_reported_user')
         
         # Remove write-only fields
         validated_data.pop('post_id', None)
         validated_data.pop('message_id', None)
         validated_data.pop('profile_username', None)
+        validated_data.pop('material_id', None)
+        validated_data.pop('material_request_id', None)
         
         # Remove reporter if it exists (will be set explicitly)
         validated_data.pop('reporter', None)
@@ -175,6 +224,12 @@ class ReportSerializer(serializers.ModelSerializer):
         elif message:
             report.content_type = ContentType.objects.get_for_model(Message)
             report.object_id = message.id
+        elif material:
+            report.content_type = ContentType.objects.get_for_model(StudyMaterial)
+            report.object_id = material.id
+        elif material_request:
+            report.content_type = ContentType.objects.get_for_model(MaterialRequest)
+            report.object_id = material_request.id
         else:
             # Profile report - link to the user
             report.content_type = ContentType.objects.get_for_model(CustomUser)
@@ -265,6 +320,45 @@ class ReportDetailSerializer(serializers.ModelSerializer):
                 'type': 'profile',
                 'username': obj.reported_user.username,
                 'bio': obj.reported_user.bio[:200] if obj.reported_user.bio else '',
+            }
+        elif obj.report_type == 'material' and obj.reported_content:
+            material = obj.reported_content
+            request = self.context.get('request')
+            
+            # Build URLs for PDF download and book image
+            pdf_url = None
+            book_image_url = None
+            
+            if material.material_type == 'pdf' and material.pdf_file:
+                if request:
+                    pdf_url = request.build_absolute_uri(f'/api/materials/{material.id}/download/')
+            
+            if material.material_type == 'book' and material.book_image:
+                if request:
+                    book_image_url = request.build_absolute_uri(material.book_image.url)
+            
+            return {
+                'type': 'material',
+                'id': material.id,
+                'title': material.title,
+                'material_type': material.get_material_type_display(),
+                'material_type_raw': material.material_type,
+                'semester': material.semester,
+                'course': material.course_name,
+                'created_at': material.created_at,
+                'pdf_download_url': pdf_url,
+                'book_image_url': book_image_url,
+            }
+        elif obj.report_type == 'material_request' and obj.reported_content:
+            material_request = obj.reported_content
+            return {
+                'type': 'material_request',
+                'id': material_request.id,
+                'material_title': material_request.material.title,
+                'status': material_request.status,
+                'requester': material_request.requester.username,
+                'donor': material_request.material.donor.username,
+                'requested_at': material_request.requested_at,
             }
         return None
 

@@ -167,9 +167,17 @@ class AdminReportViewSet(viewsets.ReadOnlyModelViewSet):
         if success:
             # Update reporter's false report count using atomic operation
             from django.db.models import F
-            ReportStatistics.objects.filter(user=report.reporter).update(
-                false_reports_made=F('false_reports_made') + 1
+            from django.utils import timezone
+            
+            # Ensure statistics exist before updating
+            stats, created = ReportStatistics.objects.get_or_create(
+                user=report.reporter,
+                defaults={'false_reports_made': 1}
             )
+            if not created:
+                ReportStatistics.objects.filter(user=report.reporter).update(
+                    false_reports_made=F('false_reports_made') + 1
+                )
             
             return Response({
                 'success': True,

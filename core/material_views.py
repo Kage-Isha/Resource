@@ -217,7 +217,7 @@ def request_material(request, material_id):
     try:
         material = StudyMaterial.objects.get(id=material_id, is_active=True)
         
-        # Check if user has location set (mandatory for all requests)
+        # Get user's location
         user_lat = getattr(request.user, 'latitude', None)
         user_lon = getattr(request.user, 'longitude', None)
         
@@ -231,12 +231,14 @@ def request_material(request, material_id):
                 except Exception:
                     pass
         
-        # Validate location is set (required for all material requests)
-        if not user_lat or not user_lon:
-            return Response(
-                {'error': 'Please set your location in your profile before requesting materials. Location is required for all requests.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        # For physical books, location is MANDATORY - redirect user to update location
+        if material.material_type == 'book' and (not user_lat or not user_lon):
+            return Response({
+                'error': 'Location is required to request physical books. Please set your location first.',
+                'error_code': 'LOCATION_REQUIRED',
+                'redirect_url': '/accounts/profile/location/',
+                'material_type': 'book'
+            }, status=status.HTTP_400_BAD_REQUEST)
         
         # Check if material has approved request (hidden from other users)
         if material.has_approved_request:
@@ -271,13 +273,9 @@ def request_material(request, material_id):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # Validate semester match
-        user_semester = getattr(request.user, 'current_semester', None)
-        if user_semester and material.semester != user_semester:
-            return Response(
-                {'error': f'This material is for semester {material.semester}, but you are in semester {user_semester}'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        # Note: Removed strict semester matching validation
+        # Students may legitimately need materials from other semesters (retakes, advance study)
+        # The semester info is still shown in the UI for informational purposes
         
         # For books, check if within 2.5km (location already validated above)
         if material.material_type == 'book':
@@ -542,7 +540,11 @@ def my_requests(request):
 def download_pdf(request, material_id):
     """Download PDF material"""
     try:
-        material = StudyMaterial.objects.get(id=material_id, material_type='pdf', is_active=True)
+        # Allow admins to download inactive materials for report verification
+        if request.user.is_staff:
+            material = StudyMaterial.objects.get(id=material_id, material_type='pdf')
+        else:
+            material = StudyMaterial.objects.get(id=material_id, material_type='pdf', is_active=True)
         
         if not material.pdf_file:
             return Response(
@@ -550,11 +552,12 @@ def download_pdf(request, material_id):
                 status=status.HTTP_404_NOT_FOUND
             )
         
-        # Track download
-        MaterialDownload.objects.create(
-            material=material,
-            user=request.user
-        )
+        # Track download (only for active materials)
+        if material.is_active:
+            MaterialDownload.objects.create(
+                material=material,
+                user=request.user
+            )
         
         # Return file
         try:

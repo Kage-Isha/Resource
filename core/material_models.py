@@ -371,33 +371,35 @@ class MaterialRequest(models.Model):
     def approve(self):
         """Approve the request and create temporary chat conversation"""
         from .models import Conversation
+        from django.db import transaction
         
         try:
-            self.status = 'approved'
-            self.responded_at = timezone.now()
-            self.chat_active = True  # Activate temporary chat
-            
-            # Only create a new conversation if one doesn't exist
-            # This preserves existing messages
-            if not self.conversation:
-                conversation = Conversation.objects.create()
-                conversation.participants.add(self.material.donor, self.requester)
-                self.conversation = conversation
-            
-            self.save()
-            
-            # Mark material as having approved request
-            self.material.has_approved_request = True
-            self.material.approved_request = self
-            self.material.save()
-            
-            # Put all other pending requests on hold (NOT rejected)
-            MaterialRequest.objects.filter(
-                material=self.material,
-                status='pending'
-            ).exclude(id=self.id).update(
-                status='on_hold'
-            )
+            with transaction.atomic():
+                self.status = 'approved'
+                self.responded_at = timezone.now()
+                self.chat_active = True  # Activate temporary chat
+                
+                # Only create a new conversation if one doesn't exist
+                # This preserves existing messages
+                if not self.conversation:
+                    conversation = Conversation.objects.create()
+                    conversation.participants.add(self.material.donor, self.requester)
+                    self.conversation = conversation
+                
+                self.save()
+                
+                # Mark material as having approved request
+                self.material.has_approved_request = True
+                self.material.approved_request = self
+                self.material.save()
+                
+                # Put all other pending requests on hold (NOT rejected)
+                MaterialRequest.objects.filter(
+                    material=self.material,
+                    status='pending'
+                ).exclude(id=self.id).update(
+                    status='on_hold'
+                )
             
             return True
         except Exception as e:

@@ -5,15 +5,22 @@
             <i class="fas fa-comments text-blue-600"></i>
             Chat with {{ other_user }}
         </h4>
-        {% if is_donor %}
-        <span class="text-xs text-gray-600 dark:text-gray-400">Temporary chat - closes after confirmation or rejection</span>
-        {% endif %}
+        <div class="flex items-center gap-2">
+            {% if is_donor %}
+            <span class="text-xs text-gray-600 dark:text-gray-400 hidden sm:inline">Temporary chat - closes after confirmation or rejection</span>
+            {% endif %}
+            <button onclick="openReportModal('material_request', {{ request_id }}, '{{ other_user }}')" 
+                    class="p-2 hover:bg-blue-100 dark:hover:bg-blue-800 rounded-lg transition-all"
+                    title="Report an issue with this exchange">
+                <i class="fas fa-flag text-gray-500 dark:text-gray-400"></i>
+            </button>
+        </div>
     </div>
 
     <!-- Chat Messages Container - Expandable with 4 message preview -->
     <div id="chat-messages-container-{{ request_id }}" class="bg-white dark:bg-gray-800 rounded-lg mb-3 border border-gray-200 dark:border-gray-700 transition-all duration-300 relative">
         <!-- Messages Display Area -->
-        <div id="chat-messages-{{ request_id }}" class="p-4 space-y-3 overflow-y-auto transition-all duration-300 chat-expandable" style="max-height: 320px;" onscroll="handleChatScroll({{ request_id }})">
+        <div id="chat-messages-{{ request_id }}" class="p-4 space-y-3 overflow-y-auto transition-all duration-300 chat-expandable" style="max-height: 320px;">
             <!-- Messages will be loaded here -->
             <div class="text-center text-gray-500 dark:text-gray-400 text-sm py-8">
                 <i class="fas fa-comments text-3xl mb-2"></i>
@@ -969,6 +976,14 @@ function updateUIAfterRejected(requestId) {
     
     // Initialize WebSocket for real-time messaging
     initializeWebSocket(requestId, conversationId);
+    
+    // Attach scroll event listener
+    const chatContainer = document.getElementById(`chat-messages-${requestId}`);
+    if (chatContainer) {
+        chatContainer.addEventListener('scroll', function() {
+            handleChatScroll(requestId);
+        });
+    }
     
     // Cleanup on page unload
     window.addEventListener('beforeunload', function() {

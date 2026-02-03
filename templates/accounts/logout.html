@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logging out...</title>
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+</head>
+<body>
+    <script>
+        // Clear browser history and prevent back button access
+        (function() {
+            // Replace all history entries with home page
+            if (window.history && window.history.pushState) {
+                // Clear forward history
+                window.history.pushState(null, null, '/');
+                
+                // Prevent back button
+                window.addEventListener('popstate', function(event) {
+                    window.history.pushState(null, null, '/');
+                    window.location.href = '/';
+                });
+                
+                // Clear session storage and local storage
+                try {
+                    sessionStorage.clear();
+                    localStorage.removeItem('authToken');
+                    localStorage.removeItem('sessionId');
+                } catch(e) {
+                    console.log('Storage clear error:', e);
+                }
+                
+                // Redirect to home page
+                window.location.replace('/');
+            } else {
+                // Fallback for older browsers
+                window.location.href = '/';
+            }
+        })();
+    </script>
+    <p style="text-align: center; margin-top: 50px; font-family: Arial, sans-serif;">
+        Logging out... Redirecting to home page.
+    </p>
+</body>
+</html>

@@ -1,22 +1,23 @@
 <!DOCTYPE html>
 {% load static %}
 <html lang="en" data-theme="light">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}BIM Knowledge{% endblock %}</title>
-    
+
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
-    
+
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -62,147 +63,169 @@
             plugins: [],
         }
     </script>
-    
+
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
-    
+
     <!-- jQuery (required for some scripts) -->
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    
+
     <!-- Alpine.js for interactivity -->
-    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    
+    <script defer src="{% static 'js/alpine.min.js' %}"></script>
+
     <!-- HTMX for AJAX -->
-    <script src="https://unpkg.com/htmx.org@1.9.2"></script>
-    
+    <script src="{% static 'js/htmx.min.js' %}"></script>
+
     <!-- html2canvas for screenshot capture -->
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-    
+
     <!-- Password Toggle Script -->
     <script src="{% static 'js/password-toggle.js' %}" defer></script>
-    
+
     {% block extra_css %}{% endblock %}
 </head>
-<body class="h-full min-h-screen bg-gray-50 text-gray-900 flex flex-col">
+
+<body class="h-full min-h-screen bg-gray-50 text-gray-900 flex flex-col"
+    data-user-authenticated="{% if user.is_authenticated %}true{% else %}false{% endif %}"
+    data-username="{{ user.username|default:'' }}" data-user-id="{{ user.id|default:'' }}"
+    data-csrf-token="{{ csrf_token }}">
     <!-- Navigation -->
     <nav class="bg-white shadow-sm sticky top-0 z-50" x-data="{ mobileMenuOpen: false, userMenuOpen: false }">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <!-- Left: Logo -->
                 <div class="flex-shrink-0 flex items-center">
-                    <a href="{% url 'core:home' %}" class="flex items-center space-x-2 p-2">
+                    <a href="{% if user.is_authenticated %}{% url 'core:feed' %}{% else %}{% url 'core:home' %}{% endif %}"
+                        class="flex items-center space-x-2 p-2">
                         <img class="h-8 w-auto" src="{% static 'images/logo.png' %}" alt="BIM Knowledge">
                     </a>
                 </div>
-                
+
                 <!-- Center: Desktop Navigation -->
                 <div class="hidden md:flex md:items-center md:space-x-6 flex-1 justify-center">
                     {% if user.is_authenticated %}
-                        <a href="{% url 'core:feed' %}" class="{% if request.resolver_match.url_name == 'feed' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            <i class="fas fa-home mr-1"></i> Feed
-                        </a>
-                        <a href="{% url 'core:explore' %}" class="{% if request.resolver_match.url_name == 'explore' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            <i class="fas fa-compass mr-1"></i> Explore
-                        </a>
-                        <a href="{% url 'materials:donations_home' %}" class="{% if 'materials' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            <i class="fas fa-heart mr-1"></i> Donations
-                        </a>
-                        <a href="{% url 'core:notifications' %}" class="{% if request.resolver_match.url_name == 'notifications' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors relative">
-                            <i class="fas fa-bell mr-1"></i> Notifications
-                            <span id="notification-badge" class="absolute -top-1 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-gray-600 bg-red-600 rounded-full" style="display: none;"></span>
-                        </a>
-                        <a href="{% url 'core:chat' %}" class="{% if request.resolver_match.url_name == 'chat' or request.resolver_match.url_name == 'chat_conversation' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            <i class="fas fa-comments mr-1"></i> Chat
-                        </a>
-                        <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            <i class="fas fa-newspaper mr-1"></i> News
-                        </a>
-                        <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            <i class="fas fa-envelope mr-1"></i> Contact
-                        </a>
+                    <a href="{% url 'core:explore' %}"
+                        class="{% if request.resolver_match.url_name == 'explore' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                        <i class="fas fa-search mr-1"></i> Search
+                    </a>
+                    <a href="{% url 'materials:browse' %}"
+                        class="{% if 'materials' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                        <i class="fas fa-book mr-1"></i> Browse
+                    </a>
+                    <a href="{% url 'core:notifications' %}"
+                        class="{% if request.resolver_match.url_name == 'notifications' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors relative">
+                        <i class="fas fa-bell mr-1"></i> Notifications
+                        <span id="notification-badge"
+                            class="absolute -top-1 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-gray-600 bg-red-600 rounded-full"
+                            style="display: none;"></span>
+                    </a>
+                    <a href="{% url 'core:chat' %}"
+                        class="{% if request.resolver_match.url_name == 'chat' or request.resolver_match.url_name == 'chat_conversation' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                        <i class="fas fa-comments mr-1"></i> Messages
+                    </a>
+                    <a href="{% url 'news_templates:news_list' %}"
+                        class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                        <i class="fas fa-newspaper mr-1"></i> News
+                    </a>
                     {% else %}
-                        <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            Home
-                        </a>
-                        <a href="{% url 'core:about' %}" class="{% if 'about' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            About
-                        </a>
-                        <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            <i class="fas fa-newspaper mr-1"></i> News
-                        </a>
-                        <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
-                            <i class="fas fa-envelope mr-1"></i> Contact
-                        </a>
+                    <a href="{% url 'core:about' %}"
+                        class="{% if 'about' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                        About
+                    </a>
+                    <a href="{% url 'news_templates:news_list' %}"
+                        class="{% if 'news' in request.resolver_match.namespace %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                        <i class="fas fa-newspaper mr-1"></i> News
+                    </a>
+                    <a href="{% url 'core:contact' %}"
+                        class="{% if 'contact' in request.resolver_match.url_name %}text-primary-600 dark:text-primary-400{% else %}text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600{% endif %} px-3 py-2 text-sm font-medium transition-colors">
+                        <i class="fas fa-envelope mr-1"></i> Contact
+                    </a>
                     {% endif %}
                 </div>
-                
+
                 <!-- Right: User Profile Menu -->
                 <div class="hidden md:flex md:items-center md:space-x-4">
                     <!-- User menu -->
                     {% if user.is_authenticated %}
-                        <div class="ml-3 relative" x-data="{ open: false }">
-                            <div>
-                                <button @click="open = !open" type="button" class="flex items-center max-w-xs rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500" id="user-menu-button" aria-expanded="false" aria-haspopup="true">
-                                    <span class="sr-only">Open user menu</span>
-                                    {% if user.profile_picture %}
-                                        <img class="h-8 w-8 rounded-full" src="{{ user.profile_picture.url }}" alt="{{ user.get_full_name }}">
-                                    {% else %}
-                                        <div class="h-8 w-8 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-primary-600 dark:text-primary-300 font-medium">
-                                            {{ user.get_initials }}
-                                        </div>
-                                    {% endif %}
+                    <div class="ml-3 relative" x-data="{ open: false }">
+                        <div>
+                            <button @click="open = !open" type="button"
+                                class="flex items-center max-w-xs rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
+                                id="user-menu-button" aria-expanded="false" aria-haspopup="true">
+                                <span class="sr-only">Open user menu</span>
+                                {% if user.profile_picture %}
+                                <img class="h-8 w-8 rounded-full" src="{{ user.profile_picture.url }}"
+                                    alt="{{ user.get_full_name }}">
+                                {% else %}
+                                <div
+                                    class="h-8 w-8 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-primary-600 dark:text-primary-300 font-medium">
+                                    {{ user.get_initials }}
+                                </div>
+                                {% endif %}
+                            </button>
+                        </div>
+
+                        <!-- Dropdown menu -->
+                        <div x-show="open" @click.away="open = false"
+                            x-transition:enter="transition ease-out duration-100"
+                            x-transition:enter-start="transform opacity-0 scale-95"
+                            x-transition:enter-end="transform opacity-100 scale-100"
+                            x-transition:leave="transition ease-in duration-75"
+                            x-transition:leave-start="transform opacity-100 scale-100"
+                            x-transition:leave-end="transform opacity-0 scale-95"
+                            class="origin-top-right absolute right-0 mt-2 w-48 rounded-md shadow-lg py-1 bg-white dark:bg-gray-800 ring-1 ring-black ring-opacity-5 focus:outline-none z-50"
+                            role="menu" aria-orientation="vertical" aria-labelledby="user-menu-button" tabindex="-1">
+                            <a href="{% url 'core:profile' user.username %}"
+                                class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                role="menuitem" tabindex="-1" id="user-menu-item-0">
+                                <i class="fas fa-user mr-2"></i> Your Profile
+                            </a>
+                            <a href="{% url 'accounts:profile_edit' %}"
+                                class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                role="menuitem" tabindex="-1" id="user-menu-item-1">
+                                <i class="fas fa-edit mr-2"></i> Edit Profile
+                            </a>
+                            <a href="{% url 'accounts:password_change' %}"
+                                class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                role="menuitem" tabindex="-1" id="user-menu-item-2">
+                                <i class="fas fa-key mr-2"></i> Change Password
+                            </a>
+                            <a href="{% url 'materials:donations_home' %}"
+                                class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                role="menuitem" tabindex="-1" id="user-menu-item-3">
+                                <i class="fas fa-heart mr-2"></i> Donations
+                            </a>
+                            <div class="border-t border-gray-100 dark:border-gray-700 my-1"></div>
+                            <form method="post" action="{% url 'accounts:logout' %}">
+                                {% csrf_token %}
+                                <button type="submit"
+                                    class="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                    role="menuitem" tabindex="-1" id="user-menu-item-3">
+                                    <i class="fas fa-sign-out-alt mr-2"></i> Sign out
                                 </button>
-                            </div>
-                            
-                            <!-- Dropdown menu -->
-                            <div x-show="open" 
-                                 @click.away="open = false"
-                                 x-transition:enter="transition ease-out duration-100"
-                                 x-transition:enter-start="transform opacity-0 scale-95"
-                                 x-transition:enter-end="transform opacity-100 scale-100"
-                                 x-transition:leave="transition ease-in duration-75"
-                                 x-transition:leave-start="transform opacity-100 scale-100"
-                                 x-transition:leave-end="transform opacity-0 scale-95"
-                                 class="origin-top-right absolute right-0 mt-2 w-48 rounded-md shadow-lg py-1 bg-white dark:bg-gray-800 ring-1 ring-black ring-opacity-5 focus:outline-none z-50" 
-                                 role="menu" 
-                                 aria-orientation="vertical" 
-                                 aria-labelledby="user-menu-button" 
-                                 tabindex="-1">
-                                <a href="{% url 'core:profile' user.username %}" class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700" role="menuitem" tabindex="-1" id="user-menu-item-0">
-                                    <i class="fas fa-user mr-2"></i> Your Profile
-                                </a>
-                                <a href="{% url 'accounts:profile_edit' %}" class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700" role="menuitem" tabindex="-1" id="user-menu-item-1">
-                                    <i class="fas fa-cog mr-2"></i> Settings
-                                </a>
-                                <a href="{% url 'accounts:password_change' %}" class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700" role="menuitem" tabindex="-1" id="user-menu-item-2">
-                                    <i class="fas fa-key mr-2"></i> Change Password
-                                </a>
-                                <div class="border-t border-gray-100 dark:border-gray-700 my-1"></div>
-                                <form method="post" action="{% url 'accounts:logout' %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700" role="menuitem" tabindex="-1" id="user-menu-item-3">
-                                        <i class="fas fa-sign-out-alt mr-2"></i> Sign out
-                                    </button>
-                                </form>
-                            </div>
+                            </form>
                         </div>
+                    </div>
                     {% else %}
-                        <div class="ml-4 flex items-center space-x-4">
-                            <a href="{% url 'accounts:login' %}" class="text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600 transition-colors">
-                                Sign in
-                            </a>
-                            <a href="{% url 'accounts:signup' %}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
-                                <i class="fas fa-user-plus mr-1.5"></i>
-                                Sign up
-                            </a>
-                        </div>
+                    <div class="ml-4 flex items-center space-x-4">
+                        <a href="{% url 'accounts:login' %}"
+                            class="text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-600 transition-colors">
+                            Sign in
+                        </a>
+                        <a href="{% url 'accounts:signup' %}"
+                            class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                            <i class="fas fa-user-plus mr-1.5"></i>
+                            Sign up
+                        </a>
+                    </div>
                     {% endif %}
                 </div>
-                
+
                 <!-- Mobile menu button -->
                 <div class="flex items-center md:hidden">
-                    <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500">
+                    <button type="button" @click="mobileMenuOpen = !mobileMenuOpen"
+                        class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500">
                         <span class="sr-only">Open main menu</span>
                         <i x-show="!mobileMenuOpen" class="fas fa-bars h-6 w-6"></i>
                         <i x-show="mobileMenuOpen" class="fas fa-times h-6 w-6"></i>
@@ -210,114 +233,123 @@
                 </div>
             </div>
         </div>
-        
+
         <!-- Mobile menu overlay -->
-        <div x-show="mobileMenuOpen" 
-             @click="mobileMenuOpen = false"
-             x-transition:enter="transition-opacity ease-linear duration-300"
-             x-transition:enter-start="opacity-0"
-             x-transition:enter-end="opacity-100"
-             x-transition:leave="transition-opacity ease-linear duration-300"
-             x-transition:leave-start="opacity-100"
-             x-transition:leave-end="opacity-0"
-             class="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden">
+        <div x-show="mobileMenuOpen" @click="mobileMenuOpen = false"
+            x-transition:enter="transition-opacity ease-linear duration-300" x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity ease-linear duration-300"
+            x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+            class="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden">
         </div>
 
         <!-- Mobile menu slide-in panel -->
-        <div x-show="mobileMenuOpen"
-             x-transition:enter="transition ease-in-out duration-300 transform"
-             x-transition:enter-start="-translate-x-full"
-             x-transition:enter-end="translate-x-0"
-             x-transition:leave="transition ease-in-out duration-300 transform"
-             x-transition:leave-start="translate-x-0"
-             x-transition:leave-end="-translate-x-full"
-             class="fixed inset-y-0 left-0 w-80 bg-white dark:bg-gray-900 shadow-xl z-50 overflow-y-auto md:hidden" 
-             id="mobile-menu">
+        <div x-show="mobileMenuOpen" x-transition:enter="transition ease-in-out duration-300 transform"
+            x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0"
+            x-transition:leave="transition ease-in-out duration-300 transform" x-transition:leave-start="translate-x-0"
+            x-transition:leave-end="-translate-x-full"
+            class="fixed inset-y-0 left-0 w-80 bg-white dark:bg-gray-900 shadow-xl z-50 overflow-y-auto md:hidden"
+            id="mobile-menu">
             <!-- Close button -->
             <div class="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
                 <h2 class="text-xl font-bold text-gray-900 dark:text-white">BIM</h2>
-                <button @click="mobileMenuOpen = false" class="p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
+                <button @click="mobileMenuOpen = false"
+                    class="p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
                     <i class="fas fa-times h-6 w-6"></i>
                 </button>
             </div>
-            
+
             <div class="pt-2 pb-3 space-y-1">
-                <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                    <i class="fas fa-home mr-2"></i> Home
-                </a>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'core:feed' %}" class="{% if request.resolver_match.url_name == 'feed' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                        <i class="fas fa-newspaper mr-2"></i> Feed
-                    </a>
-                    <a href="{% url 'core:explore' %}" class="{% if request.resolver_match.url_name == 'explore' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                        <i class="fas fa-compass mr-2"></i> Explore
-                    </a>
-                    <a href="{% url 'core:chat' %}" class="{% if request.resolver_match.url_name == 'chat' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                        <i class="fas fa-comments mr-2"></i> Messages
-                    </a>
-                    <a href="{% url 'news_templates:news_list' %}" class="{% if 'news' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                        <i class="fas fa-newspaper mr-2"></i> News
-                    </a>
-                    <a href="{% url 'materials:browse' %}" class="{% if 'materials' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                        <i class="fas fa-book mr-2"></i> Browse Materials
-                    </a>
-                    <a href="{% url 'materials:donate' %}" class="{% if 'donate' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
-                        <i class="fas fa-heart mr-2"></i> Donate Materials
-                    </a>
-                {% endif %}
-                <a href="{% url 'core:about' %}" class="{% if 'about' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                <a href="{% url 'core:explore' %}"
+                    class="{% if request.resolver_match.url_name == 'explore' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                    <i class="fas fa-search mr-2"></i> Search
+                </a>
+                <a href="{% url 'core:chat' %}"
+                    class="{% if request.resolver_match.url_name == 'chat' %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                    <i class="fas fa-comments mr-2"></i> Messages
+                </a>
+                <a href="{% url 'news_templates:news_list' %}"
+                    class="{% if 'news' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                    <i class="fas fa-newspaper mr-2"></i> News
+                </a>
+                <a href="{% url 'materials:browse' %}"
+                    class="{% if 'materials' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                    <i class="fas fa-book mr-2"></i> Browse Materials
+                </a>
+                {% else %}
+                <a href="{% url 'news_templates:news_list' %}"
+                    class="{% if 'news' in request.resolver_match.namespace %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                    <i class="fas fa-newspaper mr-2"></i> News
+                </a>
+                <a href="{% url 'core:about' %}"
+                    class="{% if 'about' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
                     About Us
                 </a>
-                <a href="{% url 'core:contact' %}" class="{% if 'contact' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
+                <a href="{% url 'core:contact' %}"
+                    class="{% if 'contact' in request.resolver_match.url_name %}bg-primary-50 border-primary-500 text-primary-700 dark:bg-gray-700 dark:text-white{% else %}border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600{% endif %} block pl-3 pr-4 py-2 border-l-4 text-base font-medium">
                     Contact
                 </a>
-                
+                {% endif %}
+
                 {% if user.is_authenticated %}
-                    <div class="pt-4 pb-3 border-t border-gray-200 dark:border-gray-700">
-                        <div class="flex items-center px-4">
-                            <div class="flex-shrink-0">
-                                {% if user.profile_picture %}
-                                    <img class="h-10 w-10 rounded-full" src="{{ user.profile_picture.url }}" alt="{{ user.get_full_name }}">
-                                {% else %}
-                                    <div class="h-10 w-10 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-primary-600 dark:text-primary-300 font-medium">
-                                        {{ user.get_initials }}
-                                    </div>
-                                {% endif %}
+                <div class="pt-4 pb-3 border-t border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center px-4">
+                        <div class="flex-shrink-0">
+                            {% if user.profile_picture %}
+                            <img class="h-10 w-10 rounded-full" src="{{ user.profile_picture.url }}"
+                                alt="{{ user.get_full_name }}">
+                            {% else %}
+                            <div
+                                class="h-10 w-10 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-primary-600 dark:text-primary-300 font-medium">
+                                {{ user.get_initials }}
                             </div>
-                            <div class="ml-3">
-                                <div class="text-base font-medium text-gray-800 dark:text-white">{{ user.get_full_name|default:user.username }}</div>
-                                <div class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ user.email }}</div>
-                            </div>
+                            {% endif %}
                         </div>
-                        <div class="mt-3 space-y-1">
-                            <a href="{% url 'core:profile' user.username %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
-                                Your Profile
-                            </a>
-                            <a href="{% url 'accounts:profile_edit' %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
-                                Settings
-                            </a>
-                            <a href="{% url 'accounts:password_change' %}" class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
-                                Change Password
-                            </a>
-                            <form method="post" action="{% url 'accounts:logout' %}">
-                                {% csrf_token %}
-                                <button type="submit" class="w-full text-left px-4 py-2 text-base font-medium text-red-600 hover:text-red-800 hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-700">
-                                    Sign out
-                                </button>
-                            </form>
+                        <div class="ml-3">
+                            <div class="text-base font-medium text-gray-800 dark:text-white">{{
+                                user.get_full_name|default:user.username }}</div>
+                            <div class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ user.email }}</div>
                         </div>
                     </div>
+                    <div class="mt-3 space-y-1">
+                        <a href="{% url 'core:profile' user.username %}"
+                            class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
+                            Your Profile
+                        </a>
+                        <a href="{% url 'accounts:profile_edit' %}"
+                            class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
+                            Edit Profile
+                        </a>
+                        <a href="{% url 'accounts:password_change' %}"
+                            class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
+                            Change Password
+                        </a>
+                        <a href="{% url 'materials:donations_home' %}"
+                            class="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
+                            Donations
+                        </a>
+                        <form method="post" action="{% url 'accounts:logout' %}">
+                            {% csrf_token %}
+                            <button type="submit"
+                                class="w-full text-left px-4 py-2 text-base font-medium text-red-600 hover:text-red-800 hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-700">
+                                Sign out
+                            </button>
+                        </form>
+                    </div>
+                </div>
                 {% else %}
-                    <div class="pt-4 pb-3 border-t border-gray-200 dark:border-gray-700">
-                        <div class="space-y-1">
-                            <a href="{% url 'accounts:login' %}" class="block px-4 py-2 text-base font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
-                                <i class="fas fa-sign-in-alt mr-2"></i> Sign in
-                            </a>
-                            <a href="{% url 'accounts:signup' %}" class="block px-4 py-2 text-base font-medium text-white bg-primary-600 mx-4 rounded-md text-center">
-                                <i class="fas fa-user-plus mr-2"></i> Sign up
-                            </a>
-                        </div>
+                <div class="pt-4 pb-3 border-t border-gray-200 dark:border-gray-700">
+                    <div class="space-y-1">
+                        <a href="{% url 'accounts:login' %}"
+                            class="block px-4 py-2 text-base font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-600">
+                            <i class="fas fa-sign-in-alt mr-2"></i> Sign in
+                        </a>
+                        <a href="{% url 'accounts:signup' %}"
+                            class="block px-4 py-2 text-base font-medium text-white bg-primary-600 mx-4 rounded-md text-center">
+                            <i class="fas fa-user-plus mr-2"></i> Sign up
+                        </a>
                     </div>
+                </div>
                 {% endif %}
             </div>
         </div>
@@ -339,12 +371,21 @@
                     </p>
                 </div>
                 <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-gray-900 dark:text-white tracking-wider uppercase">Quick Links</h3>
+                    <h3 class="text-sm font-semibold text-gray-900 dark:text-white tracking-wider uppercase">Quick Links
+                    </h3>
                     <ul class="space-y-3">
-                        <li><a href="{% url 'core:home' %}" class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Home</a></li>
-                        <li><a href="{% url 'materials:browse' %}" class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Browse Materials</a></li>
-                        <li><a href="{% url 'core:about' %}" class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">About Us</a></li>
-                        <li><a href="{% url 'core:contact' %}" class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Contact</a></li>
+                        <li><a href="{% url 'core:home' %}"
+                                class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Home</a>
+                        </li>
+                        <li><a href="{% url 'materials:browse' %}"
+                                class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Browse
+                                Materials</a></li>
+                        <li><a href="{% url 'core:about' %}"
+                                class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">About
+                                Us</a></li>
+                        <li><a href="{% url 'core:contact' %}"
+                                class="text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors">Contact</a>
+                        </li>
                     </ul>
                 </div>
             </div>
@@ -366,16 +407,31 @@
 
     <!-- CSRF Token for AJAX -->
     <meta name="csrf-token" content="{{ csrf_token }}">
-    
+
     <!-- Custom JavaScript -->
     <script src="{% static 'js/main.js' %}"></script>
-    
+
     {% block extra_js %}{% endblock %}
-    
+
+    <!-- Application Configuration -->
+    <script>
+        // Global app configuration read from data attributes
+        const bodyElement = document.body;
+        window.APP_CONFIG = {
+            isAuthenticated: bodyElement.dataset.userAuthenticated === 'true',
+            username: bodyElement.dataset.username || '',
+            userId: bodyElement.dataset.userId ? parseInt(bodyElement.dataset.userId) : null,
+            csrfToken: bodyElement.dataset.csrfToken || '',
+            userInitials: '{{ user.get_initials|default:"" }}',
+            userProfilePicture: '{% if user.profile_picture %}{{ user.profile_picture.url }}{% endif %}'
+        };
+    </script>
+
+
     <script>
         // Back to top button
         const backToTopButton = document.getElementById('back-to-top');
-        
+
         window.addEventListener('scroll', () => {
             if (backToTopButton) {
                 if (window.pageYOffset > 300) {
@@ -387,9 +443,9 @@
                 }
             }
         });
-        
+
         // Handle form submissions with loading overlay
-        document.addEventListener('submit', function(e) {
+        document.addEventListener('submit', function (e) {
             const form = e.target;
             if (form.method.toLowerCase() === 'post' && !form.classList.contains('no-loading')) {
                 const loadingOverlay = document.getElementById('loading-overlay');
@@ -399,7 +455,7 @@
                 }
             }
         });
-        
+
         // Close mobile menu when clicking on a link
         const mobileMenu = document.getElementById('mobile-menu');
         if (mobileMenu) {
@@ -409,118 +465,150 @@
                 });
             });
         }
-        
-        // Real-time post updates using polling (works without Redis/WebSocket)
-        {% if user.is_authenticated %}
-        let postStatsCache = {};
-        let pollingInterval = null;
-        let isPolling = false;
 
-        function updateLikeCount(postId, likeCount) {
-            const likeCountEl = document.getElementById(`like-count-${postId}`);
-            if (likeCountEl) {
-                likeCountEl.textContent = `${likeCount} ${likeCount === 1 ? 'like' : 'likes'}`;
-            }
-        }
+        // Real-time post updates using WebSockets
+        if (window.APP_CONFIG && window.APP_CONFIG.isAuthenticated) {
+            let postStatsCache = {};
+            let pollingInterval = null;
+            let isPolling = false;
+            let postUpdateSocket = null;
 
-        function updateCommentCount(postId, commentCount) {
-            const commentCountEl = document.getElementById(`comment-count-${postId}`);
-            if (commentCountEl) {
-                commentCountEl.textContent = `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`;
-            }
-        }
-
-        async function pollPostStats() {
-            if (isPolling) return;
-            isPolling = true;
-
-            try {
-                // Get all visible post IDs
-                const postElements = document.querySelectorAll('[id^="like-count-"]');
-                const postIds = Array.from(postElements).map(el => {
-                    const match = el.id.match(/like-count-(\d+)/);
-                    return match ? match[1] : null;
-                }).filter(id => id !== null);
-
-                if (postIds.length === 0) {
-                    isPolling = false;
-                    return;
+            function updateLikeCount(postId, likeCount) {
+                const likeCountEl = document.getElementById(`like-count-${postId}`);
+                if (likeCountEl) {
+                    likeCountEl.textContent = `${likeCount} ${likeCount === 1 ? 'like' : 'likes'}`;
                 }
+                // Update cache to prevent polling flicker
+                if (!postStatsCache[postId]) postStatsCache[postId] = { id: postId };
+                postStatsCache[postId].like_count = likeCount;
 
-                // Fetch stats for all posts
-                const response = await fetch(`/api/posts/stats/?ids=${postIds.join(',')}`, {
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
+                // Also update Alpine data if possible
+                const likeBtn = document.querySelector(`button[data-post-id="${postId}"]`);
+                if (likeBtn && window.Alpine) {
+                    const xData = Alpine.$data(likeBtn.closest('[x-data]'));
+                    if (xData && xData.likeCount !== likeCount) {
+                        xData.likeCount = likeCount;
                     }
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    
-                    // Update each post's stats if changed
-                    data.posts.forEach(post => {
-                        const cached = postStatsCache[post.id];
-                        
-                        if (!cached || cached.like_count !== post.like_count) {
-                            updateLikeCount(post.id, post.like_count);
-                            postStatsCache[post.id] = post;
-                        }
-                        
-                        if (!cached || cached.comment_count !== post.comment_count) {
-                            updateCommentCount(post.id, post.comment_count);
-                            postStatsCache[post.id] = post;
-                        }
-                    });
                 }
-            } catch (error) {
-                console.error('Error polling post stats:', error);
-            } finally {
-                isPolling = false;
             }
-        }
 
-        // Start polling when on feed or explore pages
-        function startPostPolling() {
-            const currentPath = window.location.pathname;
-            if (currentPath.includes('/feed/') || currentPath.includes('/explore/')) {
-                console.log('📊 Starting real-time post updates polling');
-                
-                // Poll every 3 seconds
-                pollingInterval = setInterval(pollPostStats, 3000);
-                
-                // Initial poll
-                pollPostStats();
+            function updateCommentCount(postId, commentCount) {
+                const commentCountEl = document.getElementById(`comment-count-${postId}`);
+                if (commentCountEl) {
+                    commentCountEl.textContent = `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`;
+                }
+                // Update cache
+                if (!postStatsCache[postId]) postStatsCache[postId] = { id: postId };
+                postStatsCache[postId].comment_count = commentCount;
             }
-        }
 
-        // Stop polling when leaving page
-        function stopPostPolling() {
-            if (pollingInterval) {
-                clearInterval(pollingInterval);
-                pollingInterval = null;
-                console.log('⏹️ Stopped post updates polling');
+            function setupPostUpdateSocket() {
+                const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+                const socketUrl = protocol + window.location.host + '/ws/post-updates/';
+
+                if (postUpdateSocket) postUpdateSocket.close();
+
+                postUpdateSocket = new WebSocket(socketUrl);
+
+                postUpdateSocket.onmessage = function (e) {
+                    const data = JSON.parse(e.data);
+
+                    // Filter out updates performed by the current user to prevent flickering/delay
+                    if (data.user_id && window.APP_CONFIG && data.user_id === window.APP_CONFIG.userId) {
+                        return;
+                    }
+
+                    if (data.type === 'like_update') {
+                        updateLikeCount(data.post_id, data.like_count);
+                    } else if (data.type === 'comment_update') {
+                        updateCommentCount(data.post_id, data.comment_count);
+                    }
+                };
+
+                postUpdateSocket.onclose = function (e) {
+                    setTimeout(setupPostUpdateSocket, 5000);
+                };
             }
-        }
 
-        // Start polling when page loads
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', startPostPolling);
-        } else {
-            startPostPolling();
-        }
+            async function pollPostStats() {
+                if (isPolling) return;
+                isPolling = true;
 
-        // Stop polling when page unloads
-        window.addEventListener('beforeunload', stopPostPolling);
+                try {
+                    const postElements = document.querySelectorAll('[id^="like-count-"]');
+                    const postIds = Array.from(postElements).map(el => {
+                        const match = el.id.match(/like-count-(\d+)/);
+                        return match ? match[1] : null;
+                    }).filter(id => id !== null);
 
-        // Restart polling when page becomes visible
-        document.addEventListener('visibilitychange', function() {
-            if (!document.hidden) {
-                startPostPolling();
+                    if (postIds.length === 0) {
+                        isPolling = false;
+                        return;
+                    }
+
+                    const response = await fetch(`/api/posts/stats/?ids=${postIds.join(',')}`, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        data.posts.forEach(post => {
+                            const cached = postStatsCache[post.id];
+                            if (!cached || cached.like_count !== post.like_count) {
+                                updateLikeCount(post.id, post.like_count);
+                            }
+                            if (!cached || cached.comment_count !== post.comment_count) {
+                                updateCommentCount(post.id, post.comment_count);
+                            }
+                            postStatsCache[post.id] = post;
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error polling post stats:', error);
+                } finally {
+                    isPolling = false;
+                }
+            }
+
+            function startPostUpdates() {
+                const currentPath = window.location.pathname;
+                if (currentPath.includes('/feed/') || currentPath.includes('/explore/') || currentPath.includes('/profile/') || currentPath === '/') {
+                    setupPostUpdateSocket();
+                    // Primary is WebSocket, but keep polling as a slow fallback (30s)
+                    pollingInterval = setInterval(pollPostStats, 30000);
+                    pollPostStats();
+                }
+            }
+
+            function stopPostUpdates() {
+                if (pollingInterval) {
+                    clearInterval(pollingInterval);
+                    pollingInterval = null;
+                }
+                if (postUpdateSocket) {
+                    postUpdateSocket.onclose = null;
+                    postUpdateSocket.close();
+                    postUpdateSocket = null;
+                }
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', startPostUpdates);
             } else {
-                stopPostPolling();
+                startPostUpdates();
             }
-        });
-        
+
+            window.addEventListener('beforeunload', stopPostUpdates);
+
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) {
+                    startPostUpdates();
+                } else {
+                    stopPostUpdates();
+                }
+            });
+        }
+
         // Notification count polling
         async function updateNotificationCount() {
             try {
@@ -529,11 +617,11 @@
                         'X-Requested-With': 'XMLHttpRequest'
                     }
                 });
-                
+
                 if (response.ok) {
                     const data = await response.json();
                     const badge = document.getElementById('notification-badge');
-                    
+
                     if (badge) {
                         if (data.count > 0) {
                             badge.textContent = data.count;
@@ -547,19 +635,206 @@
                 console.error('Error fetching notification count:', error);
             }
         }
-        
+
         // Update notification count every 10 seconds
         setInterval(updateNotificationCount, 10000);
-        
+
         // Initial update
         updateNotificationCount();
-        {% endif %}
-        
+
+        // --- Like Interaction ---
+        const likingPosts = new Set();
+        window.toggleLike = function (e, postId, postSlug) {
+            if (likingPosts.has(postId)) return;
+
+            const button = e.target.closest('button');
+            const xData = Alpine.$data(button.closest('[x-data]'));
+            const currentlyLiked = xData.isLiked;
+
+            // Optimistically update UI
+            xData.isLiked = !currentlyLiked;
+            xData.likeCount += currentlyLiked ? -1 : 1;
+
+            // Update like count display
+            const likeCountEl = document.getElementById(`like-count-${postId}`);
+            if (likeCountEl) {
+                const newCount = xData.likeCount;
+                likeCountEl.textContent = `${newCount} ${newCount === 1 ? 'like' : 'likes'}`;
+            }
+
+            // Send to server
+            likingPosts.add(postId);
+            const url = currentlyLiked ? `/posts/${postSlug}/unlike/` : `/posts/${postSlug}/like/`;
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': window.APP_CONFIG.csrfToken,
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            }).catch(error => {
+                // Revert on error
+                xData.isLiked = currentlyLiked;
+                xData.likeCount += currentlyLiked ? 1 : -1;
+                if (likeCountEl) {
+                    likeCountEl.textContent = `${xData.likeCount} ${xData.likeCount === 1 ? 'like' : 'likes'}`;
+                }
+                console.error('Error:', error);
+            }).finally(() => {
+                likingPosts.delete(postId);
+            });
+        };
+
+        // --- Comment and Reply Logic (Centralized) ---
+        window.toggleReplyForm = function (commentId) {
+            const replyForm = document.getElementById(`reply-form-${commentId}`);
+            if (replyForm) {
+                replyForm.classList.toggle('hidden');
+                if (!replyForm.classList.contains('hidden')) {
+                    const input = replyForm.querySelector('input[name="content"]');
+                    if (input) input.focus();
+                }
+            }
+        };
+
+        document.addEventListener('submit', function (e) {
+            if (e.target.classList.contains('comment-form') || e.target.classList.contains('reply-form')) {
+                e.preventDefault();
+
+                const form = e.target;
+                const postId = form.dataset.postId;
+                const postSlug = form.dataset.postSlug;
+                const parentId = form.dataset.parentId || null;
+                const input = form.querySelector('input[name="content"]');
+                const content = input.value.trim();
+
+                if (!content) return;
+
+                // Disable form while submitting
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn) submitBtn.disabled = true;
+                input.disabled = true;
+
+                // Prepare form data
+                let formData = `content=${encodeURIComponent(content)}`;
+                if (parentId) {
+                    formData += `&parent_id=${parentId}`;
+                }
+
+                // Send via AJAX
+                fetch(`/posts/${postSlug}/comment/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': window.APP_CONFIG.csrfToken,
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.status === 'success') {
+                            const currentUser = window.APP_CONFIG.username;
+                            const userInitials = window.APP_CONFIG.userInitials;
+                            const profilePic = window.APP_CONFIG.userProfilePicture;
+
+                            const avatarHtml = profilePic
+                                ? `<img src="${profilePic}" alt="${currentUser}" class="w-8 h-8 rounded-full">`
+                                : `<div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-medium">${userInitials}</div>`;
+
+                            const smallAvatarHtml = profilePic
+                                ? `<img src="${profilePic}" alt="${currentUser}" class="w-6 h-6 rounded-full">`
+                                : `<div class="w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-gray-600 text-xs font-medium">${userInitials}</div>`;
+
+                            if (parentId) {
+                                // Reply
+                                let repliesContainer = document.getElementById(`replies-${parentId}`);
+                                if (!repliesContainer) {
+                                    const replyFormContainer = document.getElementById(`reply-form-${parentId}`);
+                                    const repliesHtml = `<div class="mt-3 space-y-2 pl-4 border-l-2 border-gray-200" id="replies-${parentId}"></div>`;
+                                    replyFormContainer.insertAdjacentHTML('beforebegin', repliesHtml);
+                                    repliesContainer = document.getElementById(`replies-${parentId}`);
+                                }
+
+                                const replyHtml = `
+                                    <div class="flex gap-2 animate-fade-in">
+                                        ${smallAvatarHtml}
+                                        <div class="flex-1">
+                                            <div class="bg-gray-50 dark:bg-gray-700 rounded-xl px-3 py-1.5">
+                                                <a href="/profile/${currentUser}/" class="font-semibold text-xs text-gray-900 dark:text-gray-100 hover:underline">
+                                                    ${currentUser}
+                                                </a>
+                                                <p class="text-xs text-gray-800 dark:text-gray-200">${content}</p>
+                                            </div>
+                                            <span class="text-xs text-gray-500 ml-3">Just now</span>
+                                        </div>
+                                    </div>
+                                `;
+                                repliesContainer.insertAdjacentHTML('beforeend', replyHtml);
+                                document.getElementById(`reply-form-${parentId}`).classList.add('hidden');
+                            } else {
+                                // Top-level comment
+                                const commentsList = document.getElementById(`comments-list-${postId}`);
+                                const commentHtml = `
+                                    <div class="flex gap-3 animate-fade-in" data-comment-id="${data.comment.id}">
+                                        ${avatarHtml}
+                                        <div class="flex-1">
+                                            <div class="bg-gray-100 dark:bg-gray-700 rounded-2xl px-4 py-2">
+                                                <a href="/profile/${currentUser}/" class="font-semibold text-sm text-gray-900 dark:text-gray-100 hover:underline">
+                                                    ${currentUser}
+                                                </a>
+                                                <p class="text-sm text-gray-800 dark:text-gray-200">${content}</p>
+                                            </div>
+                                            <div class="flex gap-4 mt-1 px-4 text-xs">
+                                                <span class="text-gray-500">Just now</span>
+                                                <button onclick="toggleReplyForm(${data.comment.id})" class="text-primary-600 hover:text-primary-700 font-semibold">
+                                                    Reply
+                                                </button>
+                                            </div>
+                                            <div id="reply-form-${data.comment.id}" class="mt-2 pl-4 hidden">
+                                                <form class="flex gap-2 reply-form no-loading" data-post-id="${postId}" data-post-slug="${postSlug}" data-parent-id="${data.comment.id}">
+                                                    <input type="hidden" name="csrfmiddlewaretoken" value="${window.APP_CONFIG.csrfToken}">
+                                                    <input type="text" name="content" placeholder="Write a reply..." required
+                                                           class="flex-1 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500">
+                                                    <button type="submit" class="p-1.5 bg-primary-600 text-white rounded-full hover:bg-primary-700 transition-all">
+                                                        <i class="fas fa-paper-plane text-xs"></i>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                                if (commentsList) {
+                                    commentsList.insertAdjacentHTML('beforeend', commentHtml);
+                                    commentsList.scrollTop = commentsList.scrollHeight;
+                                }
+                            }
+
+                            const commentCountEl = document.getElementById(`comment-count-${postId}`);
+                            if (commentCountEl && data.comment_count) {
+                                commentCountEl.textContent = `${data.comment_count} ${data.comment_count === 1 ? 'comment' : 'comments'}`;
+                            }
+                            input.value = '';
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error submitting comment:', error);
+                        alert('Failed to post comment. Please try again.');
+                    })
+                    .finally(() => {
+                        if (submitBtn) submitBtn.disabled = false;
+                        input.disabled = false;
+                        input.focus();
+                    });
+            }
+        });
+
     </script>
-    
+
     <!-- Report Modal (Global) -->
     {% if user.is_authenticated %}
     {% include 'core/partials/report_modal.html' %}
     {% endif %}
 </body>
+
 </html>

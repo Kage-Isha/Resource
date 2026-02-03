@@ -14,7 +14,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
             'bio', 'profile_picture', 'current_semester',
-            'phone_number', 'latitude', 'longitude',
+            'phone_number',
             'successful_donations_count', 'date_joined',
             'is_staff', 'is_superuser'
         ]
@@ -31,7 +31,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         fields = [
             'username', 'email', 'password', 'password2',
             'first_name', 'last_name', 'current_semester',
-            'phone_number', 'latitude', 'longitude'
+            'phone_number'
         ]
     
     def validate(self, attrs):
@@ -40,6 +40,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         return attrs
     
     def validate_email(self, value):
+        if value:
+            value = value.lower()
         if User.objects.filter(email=value).exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return value
@@ -103,7 +105,7 @@ class UserListSerializer(serializers.ModelSerializer):
     
     def get_materials_count(self, obj):
         try:
-            return obj.donated_materials.count()
+            return obj.donated_materials.filter(is_active=True).count()
         except:
             return 0
     
@@ -123,7 +125,6 @@ class UserDetailSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'full_name', 'first_name', 'last_name',
             'profile_picture', 'bio', 'date_of_birth', 'phone_number',
-            'address', 'city', 'country', 'postal_code', 'latitude', 'longitude',
             'current_semester', 'is_active', 'is_verified', 'is_staff', 'is_superuser',
             'facebook_url', 'twitter_url', 'linkedin_url',
             'successful_donations_count', 'date_joined', 'last_login',
@@ -142,7 +143,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
     
     def get_materials_count(self, obj):
         try:
-            return obj.donated_materials.count()
+            return obj.donated_materials.filter(is_active=True).count()
         except:
             return 0
     
@@ -169,6 +170,8 @@ class AdminCreateSerializer(serializers.ModelSerializer):
     
     def validate_email(self, value):
         # Check if email exists across all users (including superadmins and regular users)
+        if value:
+            value = value.lower()
         if User.objects.filter(email=value).exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return value

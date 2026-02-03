@@ -1,14 +1,49 @@
+from django.db.models import F, Q
 from django.db.models.signals import post_save, post_delete, pre_save
 from django.dispatch import receiver
 from .models import Post, Like, Comment, Notification
 from .material_models import MaterialRequest
 
-@receiver([post_save, post_delete], sender=Like)
-def update_like_count(sender, instance, **kwargs):
-    """Update the like count for a post when a like is added or removed"""
+@receiver(post_save, sender=Like)
+def handle_like_created(sender, instance, created, **kwargs):
+    """Handle like creation: update count and notify author"""
+    if kwargs.get('raw', False) or not created:
+        return
+
+    # Atomic increment
+    Post.objects.filter(pk=instance.post_id).update(
+        like_count=F('like_count') + 1
+    )
+
+    # Create notification for the post author
+    if instance.user != instance.post.author:
+        Notification.objects.get_or_create(
+            recipient=instance.post.author,
+            sender=instance.user,
+            notification_type='like',
+            post=instance.post,
+            defaults={'message': f'{instance.user.username} liked your post'}
+        )
+
+@receiver(post_delete, sender=Like)
+def handle_like_deleted(sender, instance, **kwargs):
+    """Handle like deletion: update count and remove notification"""
     if kwargs.get('raw', False):
-        return  # Skip during loaddata
-    instance.post.update_like_count()
+        return
+
+    # Atomic decrement with bounds check
+    Post.objects.filter(pk=instance.post_id).filter(Q(like_count__gt=0)).update(
+        like_count=F('like_count') - 1
+    )
+
+    # Clean up notification
+    Notification.objects.filter(
+        recipient=instance.post.author,
+        sender=instance.user,
+        notification_type='like',
+        post=instance.post
+    ).delete()
+
 
 @receiver([post_save, post_delete], sender=Comment)
 def update_comment_count(sender, instance, **kwargs):

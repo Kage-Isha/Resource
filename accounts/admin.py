@@ -28,16 +28,21 @@ class CustomUserAdmin(UserAdmin):
     fieldsets = (
         (None, {'fields': ('email', 'username', 'password')}),
         (_('Personal info'), {
-            'fields': ('first_name', 'last_name', 'phone_number', 'profile_picture', 'bio', 'date_of_birth')
+            'fields': ('first_name', 'last_name', 'phone_number', 'profile_picture', 'bio', 'date_of_birth', 'current_semester')
         }),
-        (_('Location'), {
-            'fields': ('address', 'city', 'country', 'postal_code', 'latitude', 'longitude')
-        }),
+        # Note: Location is managed via UserLocation model (see UserLocationAdmin)
         (_('Social'), {
             'fields': ('facebook_url', 'twitter_url', 'linkedin_url')
         }),
+        (_('Donation Stats'), {
+            'fields': ('successful_donations_count',)
+        }),
+        (_('Ban & Report Info'), {
+            'fields': ('is_banned', 'ban_count', 'ban_reason', 'banned_at', 'report_count'),
+            'classes': ('collapse',)
+        }),
         (_('Permissions'), {
-            'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions'),
+            'fields': ('is_active', 'is_verified', 'is_staff', 'is_superuser', 'groups', 'user_permissions'),
         }),
         (_('Important dates'), {
             'fields': ('last_login', 'date_joined', 'created_at', 'updated_at')
@@ -51,7 +56,7 @@ class CustomUserAdmin(UserAdmin):
         }),
     )
     
-    readonly_fields = ('created_at', 'updated_at', 'last_login', 'date_joined')
+    readonly_fields = ('created_at', 'updated_at', 'last_login', 'date_joined', 'banned_at', 'report_count', 'successful_donations_count')
 
 @admin.register(UserLocation)
 class UserLocationAdmin(admin.ModelAdmin):

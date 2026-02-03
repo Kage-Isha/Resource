@@ -1,6 +1,5 @@
 {% extends 'base.html' %}
 {% load static %}
-{% load widget_tweaks %}
 
 {% block title %}Update Location - BIM Knowledge{% endblock %}
 
@@ -15,8 +14,8 @@
         <div class="px-6 py-6">
             <!-- Get Current Location Button -->
             <div class="mb-6">
-                <button type="button" id="getCurrentLocation" 
-                        class="w-full flex justify-center items-center px-4 py-3 border-2 border-primary-500 dark:border-primary-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition duration-150">
+                <button type="button" id="getCurrentLocation"
+                    class="w-full flex justify-center items-center px-4 py-3 border-2 border-primary-500 dark:border-primary-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition duration-150">
                     <i class="fas fa-location-arrow mr-2"></i>
                     <span id="locationButtonText">Use My Current Location</span>
                 </button>
@@ -35,7 +34,8 @@
             </div>
 
             <!-- Error Message -->
-            <div id="locationError" class="hidden mb-6 bg-red-50 dark:bg-red-900/20 border border-red-400 text-red-700 dark:text-red-400 px-4 py-3 rounded relative">
+            <div id="locationError"
+                class="hidden mb-6 bg-red-50 dark:bg-red-900/20 border border-red-400 text-red-700 dark:text-red-400 px-4 py-3 rounded relative">
                 <p id="locationErrorText"></p>
             </div>
 
@@ -47,86 +47,80 @@
 
                 <!-- Address -->
                 <div>
-                    <label for="{{ form.address.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="{{ form.address.id_for_label }}"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Address
                     </label>
-                    {% render_field form.address class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" placeholder="Enter your address" %}
+                    {{ form.address }}
                     {% if form.address.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.address.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.address.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- City -->
                 <div>
-                    <label for="{{ form.city.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="{{ form.city.id_for_label }}"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         City
                     </label>
-                    {% render_field form.city class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" placeholder="Enter your city" %}
+                    {{ form.city }}
                     {% if form.city.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.city.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.city.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Country -->
                 <div>
-                    <label for="{{ form.country.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="{{ form.country.id_for_label }}"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Country
                     </label>
-                    {% render_field form.country class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" placeholder="Enter your country" %}
+                    {{ form.country }}
                     {% if form.country.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.country.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.country.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Postal Code -->
                 <div>
-                    <label for="{{ form.postal_code.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="{{ form.postal_code.id_for_label }}"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Postal Code
                     </label>
-                    {% render_field form.postal_code class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" placeholder="Enter postal code" %}
+                    {{ form.postal_code }}
                     {% if form.postal_code.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.postal_code.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.postal_code.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Latitude and Longitude (can be manually entered or auto-filled) -->
                 <div class="grid md:grid-cols-2 gap-4">
                     <div>
-                        <label for="id_latitude" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        <label for="id_latitude"
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Latitude (Optional)
                         </label>
-                        <input type="number" 
-                               step="0.000001" 
-                               name="latitude" 
-                               id="id_latitude"
-                               value="{{ form.latitude.value|default:'' }}"
-                               placeholder="e.g., 27.7172"
-                               class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">
+                        {{ form.latitude }}
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Auto-filled when using GPS</p>
                     </div>
                     <div>
-                        <label for="id_longitude" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        <label for="id_longitude"
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Longitude (Optional)
                         </label>
-                        <input type="number" 
-                               step="0.000001" 
-                               name="longitude" 
-                               id="id_longitude"
-                               value="{{ form.longitude.value|default:'' }}"
-                               placeholder="e.g., 85.3240"
-                               class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">
+                        {{ form.longitude }}
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Auto-filled when using GPS</p>
                     </div>
                 </div>
 
                 <!-- Action Buttons -->
                 <div class="flex justify-end space-x-3 pt-4">
-                    <a href="{% if next %}{{ next }}{% else %}{% url 'accounts:profile' user.pk %}{% endif %}" 
-                       class="inline-flex items-center px-4 py-2 border-2 border-gray-400 dark:border-gray-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                    <a href="{% if next %}{{ next }}{% else %}{% url 'core:profile' user.username %}{% endif %}"
+                        class="inline-flex items-center px-4 py-2 border-2 border-gray-400 dark:border-gray-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
                         Cancel
                     </a>
-                    <button type="submit" 
-                            class="inline-flex items-center px-4 py-2 border-2 border-primary-600 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                    <button type="submit"
+                        class="inline-flex items-center px-4 py-2 border-2 border-primary-600 rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 border-primary-500">
                         <i class="fas fa-save mr-2"></i>
                         Save Location
                     </button>
@@ -139,134 +133,134 @@
 
 {% block extra_js %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const getCurrentLocationBtn = document.getElementById('getCurrentLocation');
-    const loadingIndicator = document.getElementById('loadingIndicator');
-    const locationError = document.getElementById('locationError');
-    const locationErrorText = document.getElementById('locationErrorText');
-    const locationButtonText = document.getElementById('locationButtonText');
-    
-    // Form fields
-    const addressField = document.getElementById('{{ form.address.id_for_label }}');
-    const cityField = document.getElementById('{{ form.city.id_for_label }}');
-    const countryField = document.getElementById('{{ form.country.id_for_label }}');
-    const postalCodeField = document.getElementById('{{ form.postal_code.id_for_label }}');
-    const latitudeField = document.getElementById('id_latitude');
-    const longitudeField = document.getElementById('id_longitude');
+    document.addEventListener('DOMContentLoaded', function () {
+        const getCurrentLocationBtn = document.getElementById('getCurrentLocation');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const locationError = document.getElementById('locationError');
+        const locationErrorText = document.getElementById('locationErrorText');
+        const locationButtonText = document.getElementById('locationButtonText');
 
-    getCurrentLocationBtn.addEventListener('click', function() {
-        // Check if geolocation is supported
-        if (!navigator.geolocation) {
-            showError('Geolocation is not supported by your browser');
-            return;
+        // Form fields
+        const addressField = document.getElementById('{{ form.address.id_for_label }}');
+        const cityField = document.getElementById('{{ form.city.id_for_label }}');
+        const countryField = document.getElementById('{{ form.country.id_for_label }}');
+        const postalCodeField = document.getElementById('{{ form.postal_code.id_for_label }}');
+        const latitudeField = document.getElementById('id_latitude');
+        const longitudeField = document.getElementById('id_longitude');
+
+        getCurrentLocationBtn.addEventListener('click', function () {
+            // Check if geolocation is supported
+            if (!navigator.geolocation) {
+                showError('Geolocation is not supported by your browser');
+                return;
+            }
+
+            // Show loading indicator
+            loadingIndicator.classList.remove('hidden');
+            locationError.classList.add('hidden');
+            getCurrentLocationBtn.disabled = true;
+            locationButtonText.textContent = 'Getting location...';
+
+            // Get current position
+            navigator.geolocation.getCurrentPosition(
+                // Success callback
+                function (position) {
+                    const latitude = position.coords.latitude;
+                    const longitude = position.coords.longitude;
+
+                    // Set latitude and longitude in hidden fields
+                    latitudeField.value = latitude.toFixed(6);
+                    longitudeField.value = longitude.toFixed(6);
+
+                    // Reverse geocode to get address
+                    reverseGeocode(latitude, longitude);
+                },
+                // Error callback
+                function (error) {
+                    let errorMessage = 'Unable to retrieve your location';
+
+                    switch (error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage = 'Location permission denied. Please enable location access in your browser settings.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage = 'Location information is unavailable.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage = 'Location request timed out.';
+                            break;
+                    }
+
+                    showError(errorMessage);
+                    resetButton();
+                },
+                // Options
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        });
+
+        function reverseGeocode(lat, lng) {
+            // Using OpenStreetMap Nominatim API for reverse geocoding (free, no API key required)
+            const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
+
+            fetch(url, {
+                headers: {
+                    'User-Agent': 'BIM Knowledge App'
+                }
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.address) {
+                        const address = data.address;
+
+                        // Populate form fields
+                        const roadOrStreet = address.road || address.street || address.neighbourhood || '';
+                        const houseNumber = address.house_number || '';
+                        const fullAddress = houseNumber ? `${houseNumber} ${roadOrStreet}` : roadOrStreet;
+
+                        addressField.value = fullAddress || data.display_name.split(',')[0];
+                        cityField.value = address.city || address.town || address.village || address.municipality || '';
+                        countryField.value = address.country || '';
+                        postalCodeField.value = address.postcode || '';
+
+                        // Show success message
+                        loadingIndicator.classList.add('hidden');
+                        locationButtonText.textContent = 'Location detected successfully!';
+                        getCurrentLocationBtn.classList.remove('bg-primary-50', 'dark:bg-primary-900/20', 'border-primary-500', 'dark:border-primary-500', 'text-gray-900', 'dark:text-white');
+                        getCurrentLocationBtn.classList.add('bg-green-50', 'dark:bg-green-900/20', 'text-green-900', 'dark:text-green-100', 'border-2', 'border-green-500', 'dark:border-green-500');
+
+                        setTimeout(() => {
+                            resetButton();
+                        }, 3000);
+                    } else {
+                        showError('Could not determine address from coordinates. Please enter manually.');
+                        resetButton();
+                    }
+                })
+                .catch(error => {
+                    console.error('Geocoding error:', error);
+                    showError('Failed to get address details. Coordinates have been saved, please enter address manually.');
+                    loadingIndicator.classList.add('hidden');
+                    resetButton();
+                });
         }
 
-        // Show loading indicator
-        loadingIndicator.classList.remove('hidden');
-        locationError.classList.add('hidden');
-        getCurrentLocationBtn.disabled = true;
-        locationButtonText.textContent = 'Getting location...';
-
-        // Get current position
-        navigator.geolocation.getCurrentPosition(
-            // Success callback
-            function(position) {
-                const latitude = position.coords.latitude;
-                const longitude = position.coords.longitude;
-
-                // Set latitude and longitude in hidden fields
-                latitudeField.value = latitude.toFixed(6);
-                longitudeField.value = longitude.toFixed(6);
-
-                // Reverse geocode to get address
-                reverseGeocode(latitude, longitude);
-            },
-            // Error callback
-            function(error) {
-                let errorMessage = 'Unable to retrieve your location';
-                
-                switch(error.code) {
-                    case error.PERMISSION_DENIED:
-                        errorMessage = 'Location permission denied. Please enable location access in your browser settings.';
-                        break;
-                    case error.POSITION_UNAVAILABLE:
-                        errorMessage = 'Location information is unavailable.';
-                        break;
-                    case error.TIMEOUT:
-                        errorMessage = 'Location request timed out.';
-                        break;
-                }
-                
-                showError(errorMessage);
-                resetButton();
-            },
-            // Options
-            {
-                enableHighAccuracy: true,
-                timeout: 10000,
-                maximumAge: 0
-            }
-        );
-    });
-
-    function reverseGeocode(lat, lng) {
-        // Using OpenStreetMap Nominatim API for reverse geocoding (free, no API key required)
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
-
-        fetch(url, {
-            headers: {
-                'User-Agent': 'BIM Knowledge App'
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data && data.address) {
-                const address = data.address;
-                
-                // Populate form fields
-                const roadOrStreet = address.road || address.street || address.neighbourhood || '';
-                const houseNumber = address.house_number || '';
-                const fullAddress = houseNumber ? `${houseNumber} ${roadOrStreet}` : roadOrStreet;
-                
-                addressField.value = fullAddress || data.display_name.split(',')[0];
-                cityField.value = address.city || address.town || address.village || address.municipality || '';
-                countryField.value = address.country || '';
-                postalCodeField.value = address.postcode || '';
-
-                // Show success message
-                loadingIndicator.classList.add('hidden');
-                locationButtonText.textContent = 'Location detected successfully!';
-                getCurrentLocationBtn.classList.remove('bg-primary-50', 'dark:bg-primary-900/20', 'border-primary-500', 'dark:border-primary-500', 'text-gray-900', 'dark:text-white');
-                getCurrentLocationBtn.classList.add('bg-green-50', 'dark:bg-green-900/20', 'text-green-900', 'dark:text-green-100', 'border-2', 'border-green-500', 'dark:border-green-500');
-                
-                setTimeout(() => {
-                    resetButton();
-                }, 3000);
-            } else {
-                showError('Could not determine address from coordinates. Please enter manually.');
-                resetButton();
-            }
-        })
-        .catch(error => {
-            console.error('Geocoding error:', error);
-            showError('Failed to get address details. Coordinates have been saved, please enter address manually.');
+        function showError(message) {
+            locationError.classList.remove('hidden');
+            locationErrorText.textContent = message;
             loadingIndicator.classList.add('hidden');
-            resetButton();
-        });
-    }
+        }
 
-    function showError(message) {
-        locationError.classList.remove('hidden');
-        locationErrorText.textContent = message;
-        loadingIndicator.classList.add('hidden');
-    }
-
-    function resetButton() {
-        getCurrentLocationBtn.disabled = false;
-        locationButtonText.textContent = 'Use My Current Location';
-        getCurrentLocationBtn.classList.remove('bg-green-50', 'dark:bg-green-900/20', 'text-green-900', 'dark:text-green-100', 'border-2', 'border-green-500', 'dark:border-green-500');
-        getCurrentLocationBtn.classList.add('bg-primary-50', 'dark:bg-primary-900/20', 'text-gray-900', 'dark:text-white', 'border-2', 'border-primary-500', 'dark:border-primary-500');
-    }
-});
+        function resetButton() {
+            getCurrentLocationBtn.disabled = false;
+            locationButtonText.textContent = 'Use My Current Location';
+            getCurrentLocationBtn.classList.remove('bg-green-50', 'dark:bg-green-900/20', 'text-green-900', 'dark:text-green-100', 'border-2', 'border-green-500', 'dark:border-green-500');
+            getCurrentLocationBtn.classList.add('bg-primary-50', 'dark:bg-primary-900/20', 'text-gray-900', 'dark:text-white', 'border-2', 'border-primary-500', 'dark:border-primary-500');
+        }
+    });
 </script>
 {% endblock %}

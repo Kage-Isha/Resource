@@ -56,7 +56,7 @@
                     </div>
 
                     <div class="text-sm">
-                        <a href="{% url 'accounts:password_reset' %}" class="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
+                        <a href="#" id="forgot-password-btn" class="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
                             Forgot password?
                         </a>
                     </div>
@@ -73,4 +73,312 @@
         </div>
     </div>
 </div>
+
+<!-- Password Reset Modal -->
+<div id="password-reset-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full">
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+                <i class="fas fa-key mr-2 text-primary-600"></i>Reset Password
+            </h3>
+            <button type="button" id="close-modal-btn" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+
+        <!-- Modal Body -->
+        <div class="p-6 space-y-4">
+            <!-- Step 1: Verify Code (Email from login form) -->
+            <div id="step-1-verify-code" class="space-y-4">
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                    Enter the 6-digit code sent to your email address.
+                </p>
+
+                <div id="reset-email-display" class="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                    <p class="text-sm text-blue-800 dark:text-blue-200">
+                        <strong>Email:</strong> <span id="email-display-text"></span>
+                    </p>
+                </div>
+                
+                <div>
+                    <label for="reset-code" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Reset Code <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" id="reset-code" placeholder="000000" maxlength="6" inputmode="numeric"
+                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm text-center text-2xl tracking-widest font-bold">
+                </div>
+
+                <div id="reset-error-1" class="hidden p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-400 text-red-700 dark:text-red-400 text-sm">
+                    <i class="fas fa-exclamation-circle mr-2"></i>
+                    <span id="reset-error-text-1"></span>
+                </div>
+
+                <button type="button" id="verify-code-btn" class="w-full flex justify-center py-2 px-4 border-2 border-primary-600 rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition duration-150 ease-in-out">
+                    <i class="fas fa-check mr-2"></i>
+                    Verify Code
+                </button>
+            </div>
+
+            <!-- Step 2: Set New Password -->
+            <div id="step-2-new-password" class="hidden space-y-4">
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                    Create a strong password for your account.
+                </p>
+                
+                <div>
+                    <label for="new-password-1" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        New Password
+                    </label>
+                    <input type="password" id="new-password-1" placeholder="Enter new password"
+                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">
+                </div>
+
+                <div>
+                    <label for="new-password-2" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Confirm Password
+                    </label>
+                    <input type="password" id="new-password-2" placeholder="Confirm new password"
+                           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">
+                </div>
+
+                <div id="reset-error-2" class="hidden p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-400 text-red-700 dark:text-red-400 text-sm">
+                    <i class="fas fa-exclamation-circle mr-2"></i>
+                    <span id="reset-error-text-2"></span>
+                </div>
+
+                <button type="button" id="reset-password-btn" class="w-full flex justify-center py-2 px-4 border-2 border-primary-600 rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition duration-150 ease-in-out">
+                    <i class="fas fa-key mr-2"></i>
+                    Reset Password
+                </button>
+
+                <button type="button" id="back-to-code-btn" class="w-full flex justify-center py-2 px-4 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition duration-150 ease-in-out">
+                    <i class="fas fa-arrow-left mr-2"></i>
+                    Back
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('password-reset-modal');
+    const forgotPasswordBtn = document.getElementById('forgot-password-btn');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+    const emailInput = document.getElementById('email');
+    
+    // Modal steps
+    const step1 = document.getElementById('step-1-verify-code');
+    const step2 = document.getElementById('step-2-new-password');
+    
+    // Buttons
+    const verifyCodeBtn = document.getElementById('verify-code-btn');
+    const resetPasswordBtn = document.getElementById('reset-password-btn');
+    const backToCodeBtn = document.getElementById('back-to-code-btn');
+    
+    // Form inputs
+    const resetCodeInput = document.getElementById('reset-code');
+    const newPassword1Input = document.getElementById('new-password-1');
+    const newPassword2Input = document.getElementById('new-password-2');
+    
+    // Error elements
+    const error1 = document.getElementById('reset-error-1');
+    const error2 = document.getElementById('reset-error-2');
+    const errorText1 = document.getElementById('reset-error-text-1');
+    const errorText2 = document.getElementById('reset-error-text-2');
+    
+    let userEmail = '';
+    let userId = '';
+    
+    // Open modal with email from login form
+    forgotPasswordBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        const email = emailInput.value.trim().toLowerCase();
+        
+        if (!email) {
+            alert('Please enter your email address first.');
+            return;
+        }
+        
+        // Send code automatically when modal opens
+        sendPasswordResetCode(email);
+        modal.classList.remove('hidden');
+    });
+    
+    // Close modal
+    closeModalBtn.addEventListener('click', function() {
+        modal.classList.add('hidden');
+        resetForm();
+    });
+    
+    // Close modal when clicking outside
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            modal.classList.add('hidden');
+            resetForm();
+        }
+    });
+    
+    // Send password reset code helper function
+    function sendPasswordResetCode(email) {
+        error1.classList.add('hidden');
+        
+        // Get CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+        
+        // Send code via AJAX
+        fetch('{% url "accounts:api_password_reset_send" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ email: email })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                userEmail = email;
+                userId = data.user_id;
+                document.getElementById('email-display-text').textContent = email;
+            } else {
+                showError(error1, errorText1, data.message || 'Failed to send code.');
+            }
+        })
+        .catch(error => {
+            showError(error1, errorText1, 'An error occurred. Please try again.');
+            console.error('Error:', error);
+        });
+    }
+    
+    // Verify code
+    verifyCodeBtn.addEventListener('click', function() {
+        error2.classList.add('hidden');
+        const code = resetCodeInput.value.trim();
+        
+        if (!code || code.length !== 6) {
+            showError(error2, errorText2, 'Please enter a valid 6-digit code.');
+            return;
+        }
+        
+        // Get CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+        
+        // Verify code via AJAX
+        fetch('{% url "accounts:api_password_reset_verify" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ code: code, user_id: userId })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                step1.classList.add('hidden');
+                step2.classList.remove('hidden');
+            } else {
+                showError(error2, errorText2, data.message || 'Invalid code.');
+            }
+        })
+        .catch(error => {
+            showError(error2, errorText2, 'An error occurred. Please try again.');
+            console.error('Error:', error);
+        });
+    });
+    
+    // Reset password
+    resetPasswordBtn.addEventListener('click', function() {
+        error2.classList.add('hidden');
+        const password1 = newPassword1Input.value;
+        const password2 = newPassword2Input.value;
+        
+        if (!password1 || !password2) {
+            showError(error2, errorText2, 'Please enter both passwords.');
+            return;
+        }
+        
+        if (password1 !== password2) {
+            showError(error2, errorText2, 'Passwords do not match.');
+            return;
+        }
+        
+        if (password1.length < 8) {
+            showError(error2, errorText2, 'Password must be at least 8 characters long.');
+            return;
+        }
+        
+        // Get CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+        
+        // Reset password via AJAX
+        fetch('{% url "accounts:api_password_reset_confirm" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ password: password1, user_id: userId })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                alert('Password reset successfully! You can now log in with your new password.');
+                modal.classList.add('hidden');
+                resetForm();
+            } else {
+                showError(error2, errorText2, data.message || 'Failed to reset password.');
+            }
+        })
+        .catch(error => {
+            showError(error2, errorText2, 'An error occurred. Please try again.');
+            console.error('Error:', error);
+        });
+    });
+    
+    // Back button
+    backToCodeBtn.addEventListener('click', function() {
+        step2.classList.add('hidden');
+        step1.classList.remove('hidden');
+        newPassword1Input.value = '';
+        newPassword2Input.value = '';
+        error2.classList.add('hidden');
+    });
+    
+    function showError(errorElement, errorText, message) {
+        errorText.textContent = message;
+        errorElement.classList.remove('hidden');
+    }
+    
+    function resetForm() {
+        step1.classList.remove('hidden');
+        step2.classList.add('hidden');
+        resetCodeInput.value = '';
+        newPassword1Input.value = '';
+        newPassword2Input.value = '';
+        error1.classList.add('hidden');
+        error2.classList.add('hidden');
+    }
+});
+</script>
 {% endblock %}

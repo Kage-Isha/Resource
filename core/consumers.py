@@ -78,6 +78,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
     
     async def disconnect(self, close_code):
         """Handle WebSocket disconnection"""
+        # Mark user as offline in Redis
+        if hasattr(self, 'user') and self.user.is_authenticated:
+            # Delete the online key to mark user as offline
+            try:
+                if redis_client.redis:
+                    key = f"user:online:{self.user.id}"
+                    redis_client.redis.delete(key)
+            except Exception:
+                pass  # Best effort cleanup
+        
         # Broadcast that user is offline
         if hasattr(self, 'room_group_name') and hasattr(self, 'user'):
             await self.channel_layer.group_send(

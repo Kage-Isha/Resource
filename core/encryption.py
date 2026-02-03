@@ -52,7 +52,7 @@ class MessageEncryption:
             plaintext: The message to encrypt
             
         Returns:
-            Base64-encoded encrypted message with nonce
+            Prefixed base64-encoded encrypted message with nonce
         """
         if not plaintext:
             return plaintext
@@ -70,7 +70,8 @@ class MessageEncryption:
             
             # Combine nonce + ciphertext and encode as base64
             encrypted_data = nonce + ciphertext
-            return base64.b64encode(encrypted_data).decode('utf-8')
+            # Add version prefix for reliable detection
+            return 'ENC:v1:' + base64.b64encode(encrypted_data).decode('utf-8')
             
         except Exception as e:
             print(f"Encryption error: {e}")
@@ -81,7 +82,7 @@ class MessageEncryption:
         Decrypt a message using AES-256-GCM
         
         Args:
-            encrypted_text: Base64-encoded encrypted message
+            encrypted_text: Prefixed base64-encoded encrypted message
             
         Returns:
             Decrypted plaintext message
@@ -89,10 +90,15 @@ class MessageEncryption:
         if not encrypted_text:
             return encrypted_text
         
-        # Check if it looks like plaintext (short, common words, no base64 padding)
-        if len(encrypted_text) < 20 and not encrypted_text.endswith('='):
-            # Likely plaintext, return as-is
-            return encrypted_text
+        # Check for encryption marker prefix
+        if encrypted_text.startswith('ENC:v1:'):
+            # New format with version prefix
+            encrypted_text = encrypted_text[7:]  # Remove 'ENC:v1:' prefix
+        else:
+            # Legacy check: if it doesn't look encrypted, return as-is
+            if len(encrypted_text) < 20 and not encrypted_text.endswith('='):
+                return encrypted_text
+            # For backward compatibility, try to decrypt legacy messages
         
         try:
             # Try to decode from base64

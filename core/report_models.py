@@ -16,6 +16,8 @@ class Report(models.Model):
         ('post', 'Post Report'),
         ('message', 'Message Report'),
         ('profile', 'Profile Report'),
+        ('material', 'Material Listing Report'),
+        ('material_request', 'Material Request Report'),
     ]
     
     REPORT_REASON_CHOICES = [
@@ -27,6 +29,12 @@ class Report(models.Model):
         ('false_info', 'False Information'),
         ('intellectual_property', 'Intellectual Property Violation'),
         ('impersonation', 'Impersonation'),
+        ('fake_listing', 'Fake or Non-existent Material'),
+        ('wrong_info', 'Wrong Course/Semester Information'),
+        ('scam', 'Scam or Fraudulent Activity'),
+        ('no_show', 'User Didn\'t Show Up for Exchange'),
+        ('wrong_item', 'Wrong or Misrepresented Item'),
+        ('false_claim', 'False Claim about Receipt/Delivery'),
         ('other', 'Other'),
     ]
     
@@ -115,7 +123,7 @@ class Report(models.Model):
     # Admin review
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='reports_reviewed',
@@ -166,23 +174,21 @@ class Report(models.Model):
         from django.db import transaction
         from django.db.models import F
         
-        if self.status != 'verified':
-            with transaction.atomic():
-                self.status = 'verified'
-                self.reviewed_by = admin_user
-                self.reviewed_at = timezone.now()
-                self.action_taken = action_taken if action_taken else 'Content removed'
-                self.admin_notes = admin_notes
-                self.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'action_taken', 'admin_notes', 'updated_at'])
-                
-                # Increment the reported user's report count
-                self.reported_user.report_count += 1
-                self.reported_user.save(update_fields=['report_count'])
-                
-                # Update ReportStatistics for verified reports
-                ReportStatistics.objects.filter(user=self.reported_user).update(
-                    verified_reports_received=F('verified_reports_received') + 1
-                )
+        if self.status == 'verified':
+            return False
+        
+        # Track who is actually at fault (will be set for material_request reports)
+        actual_fault_user = self.reported_user
+        
+        # Use a single transaction for all database operations
+        with transaction.atomic():
+            # Update report status
+            self.status = 'verified'
+            self.reviewed_by = admin_user
+            self.reviewed_at = timezone.now()
+            self.action_taken = action_taken if action_taken else 'Content removed'
+            self.admin_notes = admin_notes
+            self.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'action_taken', 'admin_notes', 'updated_at'])
             
             # Automatically delete the reported content
             if self.report_type == 'post':
@@ -191,7 +197,7 @@ class Report(models.Model):
                     # Get the post using content_type and object_id
                     if self.content_type and self.object_id:
                         try:
-                            post = Post.objects.get(id=self.object_id)
+                            post = Post.objects.select_for_update().get(id=self.object_id)
                             post_author = post.author.username
                             post_id = post.id
                             post.delete()
@@ -211,7 +217,7 @@ class Report(models.Model):
                     # Get the message using content_type and object_id
                     if self.content_type and self.object_id:
                         try:
-                            message = Message.objects.get(id=self.object_id)
+                            message = Message.objects.select_for_update().get(id=self.object_id)
                             message_sender = message.sender.username
                             message_id = message.id
                             has_media = bool(message.media_file)
@@ -227,23 +233,130 @@ class Report(models.Model):
                     self.admin_notes += f'\nError deleting message: {str(e)}'
                     self.save(update_fields=['admin_notes', 'updated_at'])
             
-            # Create notification for the reported user
+            elif self.report_type == 'material':
+                try:
+                    from .material_models import StudyMaterial
+                    # Get the material using content_type and object_id
+                    if self.content_type and self.object_id:
+                        try:
+                            material = StudyMaterial.objects.select_for_update().get(id=self.object_id)
+                            material_donor = material.donor.username
+                            material_id = material.id
+                            material_title = material.title
+                            material_type = material.get_material_type_display()
+                            material.delete()
+                            self.action_taken = f'Material ID {material_id} ({material_type}: "{material_title}") deleted automatically. Donor: {material_donor}'
+                            self.save(update_fields=['action_taken', 'updated_at'])
+                        except StudyMaterial.DoesNotExist:
+                            self.admin_notes += f'\nMaterial already deleted or does not exist (ID: {self.object_id})'
+                            self.action_taken = 'Material was already deleted'
+                            self.save(update_fields=['admin_notes', 'action_taken', 'updated_at'])
+                except Exception as e:
+                    self.admin_notes += f'\nError deleting material: {str(e)}'
+                    self.save(update_fields=['admin_notes', 'updated_at'])
+            
+            elif self.report_type == 'material_request':
+                try:
+                    from .material_models import MaterialRequest, StudyMaterial
+                    # Get the material request using content_type and object_id
+                    if self.content_type and self.object_id:
+                        try:
+                            material_request = MaterialRequest.objects.select_for_update().get(id=self.object_id)
+                            requester = material_request.requester.username
+                            donor = material_request.material.donor.username
+                            material_title = material_request.material.title
+                            material_id = material_request.material.id
+                            request_id = material_request.id
+                            request_status = material_request.status
+                            
+                            # Determine if the report is about donor's fault or requester's fault
+                            # Only delete material if donor is at fault
+                            donor_fault_reasons = [
+                                'fake_listing', 'wrong_info', 'scam', 'wrong_item',
+                                'spam', 'harassment', 'hate_speech', 'violence', 
+                                'nudity', 'false_info', 'intellectual_property', 'impersonation'
+                            ]
+                            
+                            requester_fault_reasons = ['no_show', 'false_claim']
+                            
+                            if self.reason in donor_fault_reasons:
+                                # Donor is at fault - delete the material
+                                actual_fault_user = material_request.material.donor
+                                material = material_request.material
+                                material.delete()
+                                self.action_taken = f'Material Request ID {request_id} (Status: {request_status}) and Material ID {material_id} ("{material_title}") deleted automatically. Donor at fault. Reason: {self.get_reason_display()}. Donor: {donor}, Requester: {requester}'
+                            elif self.reason in requester_fault_reasons:
+                                # Requester is at fault - only delete/reject the request, keep material
+                                actual_fault_user = material_request.requester
+                                material_request.status = 'rejected'
+                                material_request.responded_at = timezone.now()
+                                material_request.save(update_fields=['status', 'responded_at'])
+                                self.action_taken = f'Material Request ID {request_id} (Status: {request_status}) rejected automatically. Requester at fault. Reason: {self.get_reason_display()}. Material ID {material_id} ("{material_title}") preserved. Donor: {donor}, Requester: {requester}'
+                            else:
+                                # Ambiguous or 'other' - be conservative, don't delete material
+                                actual_fault_user = self.reported_user
+                                material_request.status = 'rejected'
+                                material_request.responded_at = timezone.now()
+                                material_request.save(update_fields=['status', 'responded_at'])
+                                self.action_taken = f'Material Request ID {request_id} (Status: {request_status}) rejected automatically. Reason ambiguous: {self.get_reason_display()}. Material ID {material_id} ("{material_title}") preserved for safety. Donor: {donor}, Requester: {requester}'
+                            
+                            self.save(update_fields=['action_taken', 'updated_at'])
+                        except MaterialRequest.DoesNotExist:
+                            self.admin_notes += f'\nMaterial request already deleted or does not exist (ID: {self.object_id})'
+                            self.action_taken = 'Material request was already deleted'
+                            self.save(update_fields=['admin_notes', 'action_taken', 'updated_at'])
+                            return False
+                except Exception as e:
+                    self.admin_notes += f'\nError processing material request report: {str(e)}'
+                    self.save(update_fields=['admin_notes', 'updated_at'])
+                    return False
+            
+            # Increment the actual fault user's report count using select_for_update to prevent race conditions
+            from accounts.models import CustomUser
+            user_to_update = CustomUser.objects.select_for_update().get(id=actual_fault_user.id)
+            user_to_update.report_count = F('report_count') + 1
+            user_to_update.save(update_fields=['report_count'])
+            
+            # Update ReportStatistics for verified reports using atomic F() expression
+            stats, created = ReportStatistics.objects.get_or_create(
+                user=actual_fault_user,
+                defaults={
+                    'verified_reports_received': 1,
+                    'last_reported_at': timezone.now()
+                }
+            )
+            if not created:
+                ReportStatistics.objects.filter(user=actual_fault_user).update(
+                    verified_reports_received=F('verified_reports_received') + 1,
+                    last_reported_at=timezone.now()
+                )
+            
+            # Create notification for the actual fault user
             from .models import Notification
             notification_message = f'A report against you has been verified by an admin. Reason: {self.get_reason_display()}'
             if self.report_type == 'post':
                 notification_message += '. The reported post has been removed.'
             elif self.report_type == 'message':
                 notification_message += '. The reported message has been removed.'
+            elif self.report_type == 'material':
+                notification_message += '. The reported material has been removed.'
+            elif self.report_type == 'material_request':
+                # Check if material was deleted or just request was rejected
+                if 'deleted automatically' in self.action_taken:
+                    notification_message += '. The reported material and request have been removed.'
+                elif 'rejected automatically' in self.action_taken:
+                    notification_message += '. The reported material request has been rejected.'
+                else:
+                    notification_message += '. Action has been taken on the reported material request.'
             
             Notification.objects.create(
-                recipient=self.reported_user,
+                recipient=actual_fault_user,
                 sender=None,
                 notification_type='report_verified',
                 message=notification_message
             )
-            
-            return True
-        return False
+        
+        return True
     
     def reject(self, admin_user, admin_notes=''):
         """

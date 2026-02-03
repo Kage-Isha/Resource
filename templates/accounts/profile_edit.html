@@ -1,6 +1,5 @@
 {% extends 'base.html' %}
 {% load static %}
-{% load widget_tweaks %}
 
 {% block title %}Edit Profile - BIM Knowledge{% endblock %}
 
@@ -20,71 +19,82 @@
 
                 <!-- First Name -->
                 <div>
-                    <label for="{{ form.first_name.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="id_first_name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         First Name
                     </label>
-                    {% render_field form.first_name class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" %}
+                    <input type="text" name="first_name" id="id_first_name"
+                        value="{{ form.first_name.value|default:'' }}"
+                        class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">
                     {% if form.first_name.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.first_name.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.first_name.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Last Name -->
                 <div>
-                    <label for="{{ form.last_name.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="id_last_name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Last Name
                     </label>
-                    {% render_field form.last_name class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" %}
+                    <input type="text" name="last_name" id="id_last_name" value="{{ form.last_name.value|default:'' }}"
+                        class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">
                     {% if form.last_name.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.last_name.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.last_name.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Phone Number -->
                 <div>
-                    <label for="{{ form.phone_number.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="id_phone_number"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Phone Number
                     </label>
-                    {% render_field form.phone_number class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" placeholder="+9779812345678" %}
+                    <input type="text" name="phone_number" id="id_phone_number"
+                        value="{{ form.phone_number.value|default:'' }}" placeholder="+9779812345678"
+                        class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">
                     {% if form.phone_number.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.phone_number.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.phone_number.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Date of Birth -->
                 <div>
-                    <label for="{{ form.date_of_birth.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="id_date_of_birth"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Date of Birth
                     </label>
-                    {% render_field form.date_of_birth class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" %}
+                    <input type="date" name="date_of_birth" id="id_date_of_birth"
+                        value="{{ form.date_of_birth.value|default:'' }}"
+                        class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">
                     {% if form.date_of_birth.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.date_of_birth.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.date_of_birth.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Bio -->
                 <div>
-                    <label for="{{ form.bio.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="id_bio" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Bio
                     </label>
-                    {% render_field form.bio class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm" placeholder="Tell us about yourself..." %}
+                    <textarea name="bio" id="id_bio" rows="4" placeholder="Tell us about yourself..."
+                        class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm">{{ form.bio.value|default:'' }}</textarea>
                     {% if form.bio.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.bio.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.bio.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Profile Picture -->
                 <div>
-                    <label for="{{ form.profile_picture.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label for="id_profile_picture"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Profile Picture
                     </label>
                     {% if user.profile_picture %}
-                        <div class="mb-3">
-                            <img src="{{ user.profile_picture.url }}" alt="Current profile picture" class="w-24 h-24 rounded-full object-cover">
-                        </div>
+                    <div class="mb-3">
+                        <img src="{{ user.profile_picture.url }}" alt="Current profile picture"
+                            class="w-24 h-24 rounded-full object-cover">
+                    </div>
                     {% endif %}
-                    <input type="file" name="profile_picture" id="{{ form.profile_picture.id_for_label }}" accept="image/*"
-                           class="block w-full text-sm text-gray-500 dark:text-gray-400
+                    <input type="file" name="profile_picture" id="id_profile_picture" accept="image/*" class="block w-full text-sm text-gray-500 dark:text-gray-400
                                   file:mr-4 file:py-2 file:px-4
                                   file:rounded-md file:border-0
                                   file:text-sm file:font-semibold
@@ -92,18 +102,18 @@
                                   hover:file:bg-primary-100
                                   dark:file:bg-primary-900/20 dark:file:text-primary-400">
                     {% if form.profile_picture.errors %}
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.profile_picture.errors.0 }}</p>
+                    <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ form.profile_picture.errors.0 }}</p>
                     {% endif %}
                 </div>
 
                 <!-- Action Buttons -->
                 <div class="flex justify-end space-x-3 pt-4">
-                    <a href="{% if next %}{{ next }}{% else %}{% url 'accounts:profile' user.pk %}{% endif %}" 
-                       class="inline-flex items-center px-4 py-2 border-2 border-gray-400 dark:border-gray-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                    <a href="{% url 'core:profile' user.username %}"
+                        class="inline-flex items-center px-4 py-2 border-2 border-gray-400 dark:border-gray-500 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
                         Cancel
                     </a>
-                    <button type="submit" 
-                            class="inline-flex items-center px-4 py-2 border-2 border-primary-600 rounded-md shadow-sm text-sm font-medium text-gray-900 dark:text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                    <button type="submit"
+                        class="inline-flex items-center px-4 py-2 border-2 border-primary-600 rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
                         <i class="fas fa-save mr-2"></i>
                         Save Changes
                     </button>

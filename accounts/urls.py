@@ -7,7 +7,11 @@ from .views import (
     SignUpView, ProfileView, ProfileUpdateView, LocationUpdateView,
     CustomPasswordChangeView, custom_login, custom_logout,
     profile_redirect, delete_account, check_username_availability,
-    check_email_availability
+    check_email_availability, verify_email, resend_verification, verify_email_code_view,
+    password_reset_request, password_reset_code_view, password_reset_new_password
+)
+from .api_views import (
+    api_password_reset_send, api_password_reset_verify, api_password_reset_confirm
 )
 
 app_name = 'accounts'
@@ -18,6 +22,9 @@ urlpatterns = [
     path('logout/', custom_logout, name='logout'),
     path('signup/', SignUpView.as_view(), name='signup'),
     path('signup/profile/', views.signup_profile_view, name='signup_profile'),
+    path('verify-email-code/', verify_email_code_view, name='verify_email_code'),
+    path('verify-email/<str:token>/', verify_email, name='verify_email'),
+    path('resend-verification/', resend_verification, name='resend_verification'),
     
     # Profile URLs
     path('profile/', profile_redirect, name='profile_redirect'),
@@ -39,28 +46,13 @@ urlpatterns = [
     path('api/check-username/', check_username_availability, name='check_username'),
     path('api/check-email/', check_email_availability, name='check_email'),
     
-    # Password Reset URLs
-    path('password-reset/', 
-         auth_views.PasswordResetView.as_view(
-             template_name='accounts/password_reset.html',
-             email_template_name='accounts/password_reset_email.html',
-             subject_template_name='accounts/password_reset_subject.txt',
-             success_url=reverse_lazy('accounts:password_reset_done')
-         ), name='password_reset'),
+    # API Endpoints - Password Reset
+    path('api/password-reset/send/', api_password_reset_send, name='api_password_reset_send'),
+    path('api/password-reset/verify/', api_password_reset_verify, name='api_password_reset_verify'),
+    path('api/password-reset/confirm/', api_password_reset_confirm, name='api_password_reset_confirm'),
     
-    path('password-reset/done/', 
-         auth_views.PasswordResetDoneView.as_view(
-             template_name='accounts/password_reset_done.html'
-         ), name='password_reset_done'),
-    
-    path('password-reset-confirm/<uidb64>/<token>/', 
-         auth_views.PasswordResetConfirmView.as_view(
-             template_name='accounts/password_reset_confirm.html',
-             success_url=reverse_lazy('accounts:password_reset_complete')
-         ), name='password_reset_confirm'),
-    
-    path('password-reset/complete/', 
-         auth_views.PasswordResetCompleteView.as_view(
-             template_name='accounts/password_reset_complete.html'
-         ), name='password_reset_complete'),
+    # Password Reset URLs (Code-based system, similar to email verification)
+    path('password-reset/', password_reset_request, name='password_reset'),
+    path('password-reset/code/', password_reset_code_view, name='password_reset_code'),
+    path('password-reset/new-password/', password_reset_new_password, name='password_reset_new_password'),
 ]

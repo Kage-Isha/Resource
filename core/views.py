@@ -23,10 +23,45 @@ from .serializers import (
 User = get_user_model()
 
 
-# ============= Template-Based Views =============
+
+
+def broadcast_post_update(post, action, user_id):
+    """Helper to broadcast post updates via WebSocket without failing the request"""
+    import threading
+    
+    def _do_broadcast():
+        try:
+            from channels.layers import get_channel_layer
+            from asgiref.sync import async_to_sync
+            import logging
+            logger = logging.getLogger(__name__)
+            
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    'post_updates',
+                    {
+                        'type': 'post_like_update',
+                        'post_id': post.id,
+                        'like_count': post.like_count,
+                        'user_id': user_id,
+                        'action': action
+                    }
+                )
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"WebSocket broadcast failed for {action}: {e}")
+
+    # Run broadcast in a separate thread to avoid blocking the main request
+    threading.Thread(target=_do_broadcast, daemon=True).start()
+
+
 
 def home_view(request):
-    """Home page"""
+    """Home page - redirect to feed if authenticated"""
+    if request.user.is_authenticated:
+        return redirect('core:feed')
     return render(request, 'core/home.html')
 
 
@@ -59,7 +94,7 @@ def contact_view(request):
                 user=request.user if request.user.is_authenticated else None
             )
             
-            
+            messages.success(request, 'Thank you for your message! We will get back to you soon.')
             return redirect('core:contact')
     else:
         # Pre-fill form with user data if authenticated
@@ -100,12 +135,18 @@ def feed_view(request):
         user=request.user,
         following_user=OuterRef('author')
     )
+    # Check if post author also follows current user (mutual followers)
+    author_follows_back = UserFollowing.objects.filter(
+        user=OuterRef('author'),
+        following_user=request.user
+    )
     
     posts = Post.objects.filter(
         author_id__in=following_ids
     ).select_related('author').prefetch_related('likes', 'comments').annotate(
         is_liked=Exists(liked_posts),
-        is_following=Exists(following_users)
+        is_following=Exists(following_users),
+        is_mutual_follower=Exists(author_follows_back)
     ).order_by('-created_at')
     
     # Add pagination
@@ -157,10 +198,16 @@ def explore_view(request):
         user=request.user,
         following_user=OuterRef('author')
     )
+    # Check if post author also follows current user (mutual followers)
+    author_follows_back = UserFollowing.objects.filter(
+        user=OuterRef('author'),
+        following_user=request.user
+    )
     
     posts = Post.objects.select_related('author').prefetch_related('likes', 'comments').annotate(
         is_liked=Exists(liked_posts),
-        is_following=Exists(following_users)
+        is_following=Exists(following_users),
+        is_mutual_follower=Exists(author_follows_back)
     ).order_by('-created_at')
     
     # Add pagination
@@ -211,6 +258,7 @@ def profile_view(request, username):
     page_obj = paginator.get_page(page_number)
     
     is_following = UserFollowing.is_following(request.user, profile_user) if profile_user != request.user else False
+    is_mutual = UserFollowing.are_mutual_followers(request.user, profile_user) if profile_user != request.user else False
     
     context = {
         'profile_user': profile_user,
@@ -220,6 +268,7 @@ def profile_view(request, username):
         'followers_count': profile_user.followers.count(),
         'following_count': profile_user.following.count(),
         'is_following': is_following,
+        'is_mutual': is_mutual,
     }
     return render(request, 'core/profile.html', context)
 
@@ -288,34 +337,18 @@ def delete_post_view(request, slug):
 
 @login_required
 def like_post_view(request, slug):
-    """Like a post"""
+    """Like a post (Optimized)"""
     post = get_object_or_404(Post, slug=slug)
     
     if request.method == 'POST':
+        # Single DB call to ensure like exists - model handles atomic increment
         like, created = Like.objects.get_or_create(user=request.user, post=post)
         
-        # Broadcast like update via WebSocket
-        try:
-            from channels.layers import get_channel_layer
-            from asgiref.sync import async_to_sync
-            import logging
-            logger = logging.getLogger(__name__)
-            
-            channel_layer = get_channel_layer()
-            if channel_layer:
-                async_to_sync(channel_layer.group_send)(
-                    'post_updates',
-                    {
-                        'type': 'post_like_update',
-                        'post_id': post.id,
-                        'like_count': post.like_count,
-                        'user_id': request.user.id,
-                        'action': 'like'
-                    }
-                )
-        except Exception as e:
-            logger.error(f"WebSocket broadcast failed for like: {e}")
-            # Continue - don't fail the request
+        if created:
+            # Refresh ONLY if newly created to get updated count from DB
+            post.refresh_from_db(fields=['like_count'])
+            # Broadcast update via WebSocket
+            broadcast_post_update(post, 'like', request.user.id)
         
         # Return JSON response for AJAX requests
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
@@ -324,42 +357,24 @@ def like_post_view(request, slug):
                 'like_count': post.like_count,
                 'liked': True
             })
-        
-        
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
 
 
 @login_required
 def unlike_post_view(request, slug):
-    """Unlike a post"""
+    """Unlike a post (Optimized)"""
     post = get_object_or_404(Post, slug=slug)
     
     if request.method == 'POST':
-        Like.objects.filter(user=request.user, post=post).delete()
+        # Delete the like - model handles atomic decrement
+        deleted_count, _ = Like.objects.filter(user=request.user, post=post).delete()
         
-        # Broadcast unlike update via WebSocket
-        try:
-            from channels.layers import get_channel_layer
-            from asgiref.sync import async_to_sync
-            import logging
-            logger = logging.getLogger(__name__)
-            
-            channel_layer = get_channel_layer()
-            if channel_layer:
-                async_to_sync(channel_layer.group_send)(
-                    'post_updates',
-                    {
-                        'type': 'post_like_update',
-                        'post_id': post.id,
-                        'like_count': post.like_count,
-                        'user_id': request.user.id,
-                        'action': 'unlike'
-                    }
-                )
-        except Exception as e:
-            logger.error(f"WebSocket broadcast failed for unlike: {e}")
-            # Continue - don't fail the request
+        if deleted_count > 0:
+            # Refresh to get updated count from DB
+            post.refresh_from_db(fields=['like_count'])
+            # Broadcast update via WebSocket
+            broadcast_post_update(post, 'unlike', request.user.id)
         
         # Return JSON response for AJAX requests
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
@@ -368,8 +383,6 @@ def unlike_post_view(request, slug):
                 'like_count': post.like_count,
                 'liked': False
             })
-        
-        
     
     return redirect(request.META.get('HTTP_REFERER', 'core:feed'))
 
@@ -385,12 +398,22 @@ def create_comment_view(request, slug):
         parent_id = request.POST.get('parent_id', None)
         
         if content:
+            # Validate parent_id belongs to the same post (prevent cross-post replies)
+            validated_parent_id = None
+            if parent_id:
+                try:
+                    parent_comment = Comment.objects.get(id=parent_id, post=post)
+                    validated_parent_id = parent_comment.id
+                except Comment.DoesNotExist:
+                    # Invalid parent_id - silently ignore and create as top-level comment
+                    pass
+            
             # Create comment or reply
             comment = Comment.objects.create(
                 author=request.user,
                 post=post,
                 content=content,
-                parent_id=parent_id if parent_id else None
+                parent_id=validated_parent_id
             )
             
             # Broadcast comment update via WebSocket
@@ -735,8 +758,16 @@ def chat_view(request):
     valid_conversations = []
     for conv in conversations:
         try:
+            # Skip conversations where other participant doesn't exist (deleted user)
+            if not conv.other_participant:
+                continue
+            
+            # Skip conversations where other participant is inactive/deleted
+            if not conv.other_participant.is_active:
+                continue
+            
             # Only show conversations with mutual followers
-            if conv.other_participant and UserFollowing.are_mutual_followers(request.user, conv.other_participant):
+            if UserFollowing.are_mutual_followers(request.user, conv.other_participant):
                 # Decrypt last message content for display
                 if conv.last_message:
                     try:
@@ -824,8 +855,15 @@ def chat_conversation_view(request, conversation_id):
     logger.info(f"Conversation {conversation_id}: other_participant = {other_participant}")
     logger.info(f"Conversation participants count: {conversation.participants.count()}")
     
-    if other_participant and not UserFollowing.are_mutual_followers(request.user, other_participant):
-        
+    # Redirect if other participant doesn't exist (deleted user) or not mutual followers
+    if not other_participant:
+        return redirect('core:chat')
+    
+    # Redirect if other participant is inactive/deleted
+    if not other_participant.is_active:
+        return redirect('core:chat')
+    
+    if not UserFollowing.are_mutual_followers(request.user, other_participant):
         return redirect('core:chat')
     
     # Set other_participant on the selected conversation for template access
@@ -845,8 +883,10 @@ def chat_conversation_view(request, conversation_id):
     for conv in conversations:
         try:
             conv.other_participant = conv.participants.exclude(id=request.user.id).first()
-            # Only show conversations with mutual followers
-            if conv.other_participant and UserFollowing.are_mutual_followers(request.user, conv.other_participant):
+            # Only show conversations with mutual followers and active users
+            if (conv.other_participant and 
+                conv.other_participant.is_active and 
+                UserFollowing.are_mutual_followers(request.user, conv.other_participant)):
                 # Decrypt last message content for display in sidebar
                 if conv.last_message:
                     conv.last_message.decrypted_content = conv.last_message.get_content()
@@ -1011,6 +1051,21 @@ def follow_user(request, username):
             following_user=user_to_follow
         )
         
+        # Create notification for the followed user
+        Notification.objects.filter(
+            recipient=user_to_follow,
+            sender=request.user,
+            notification_type='follow',
+            is_read=False
+        ).delete()
+        
+        Notification.objects.create(
+            recipient=user_to_follow,
+            sender=request.user,
+            notification_type='follow',
+            message=f'{request.user.username} started following you'
+        )
+        
         # Check if mutual follow
         is_mutual = UserFollowing.are_mutual_followers(request.user, user_to_follow)
         
@@ -1168,18 +1223,26 @@ def get_conversations(request):
         chat_active=True  # Only exclude active temporary chats
     ).values_list('conversation_id', flat=True)
     
-    conversations = Conversation.objects.filter(
+    all_conversations = Conversation.objects.filter(
         participants=request.user
     ).exclude(id__in=active_material_request_conversation_ids).prefetch_related('participants', 'last_message')
     
+    # Filter out conversations with deleted users
+    valid_conversations = []
+    for conv in all_conversations:
+        other_user = conv.get_other_participant(request.user)
+        # Only include conversations where other participant exists and users are mutual followers
+        if other_user and UserFollowing.are_mutual_followers(request.user, other_user):
+            valid_conversations.append(conv)
+    
     serializer = ConversationSerializer(
-        conversations, 
+        valid_conversations, 
         many=True, 
         context={'request': request}
     )
     
     return Response({
-        'count': conversations.count(),
+        'count': len(valid_conversations),
         'conversations': serializer.data
     })
 
@@ -1466,6 +1529,12 @@ class PostViewSet(viewsets.ModelViewSet):
         
         Like.objects.create(user=request.user, post=post)
         
+        # Refresh to get updated count from signal
+        post.refresh_from_db(fields=['like_count'])
+        
+        # Broadcast update
+        broadcast_post_update(post, 'like', request.user.id)
+        
         return Response({
             'liked': True,
             'like_count': post.like_count
@@ -1477,14 +1546,12 @@ class PostViewSet(viewsets.ModelViewSet):
         post = self.get_object()
         
         like = Like.objects.filter(user=request.user, post=post).first()
-        
-        if not like:
-            return Response(
-                {'error': 'You have not liked this post'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        like.delete()
+        if like:
+            like.delete()
+            # Refresh to get updated count from signal
+            post.refresh_from_db(fields=['like_count'])
+            # Broadcast update
+            broadcast_post_update(post, 'unlike', request.user.id)
         
         return Response({
             'liked': False,

@@ -2,6 +2,7 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.validators import RegexValidator
+import uuid
 
 class CustomUserManager(BaseUserManager):
     """Custom user model manager where email is the unique identifier"""
@@ -11,7 +12,7 @@ class CustomUserManager(BaseUserManager):
         if not username:
             raise ValueError(_('The Username must be set'))
             
-        email = self.normalize_email(email)
+        email = self.normalize_email(email).lower()
         user = self.model(email=email, username=username, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
@@ -19,61 +20,58 @@ class CustomUserManager(BaseUserManager):
 
     def create_superuser(self, email, username, password=None, **extra_fields):
         """Create and save a SuperUser with the given email and password."""
-        extra_fields.setdefault('is_staff', False)
+        extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('is_active', True)
 
         if extra_fields.get('is_superuser') is not True:
             raise ValueError(_('Superuser must have is_superuser=True.'))
+        if extra_fields.get('is_staff') is not True:
+            raise ValueError(_('Superuser must have is_staff=True.'))
         return self.create_user(email, username, password, **extra_fields)
 
 class CustomUser(AbstractUser):
     """Custom user model that supports using email instead of username"""
-    email = models.EmailField(_('email address'), unique=True, db_collation='C')
+    email = models.EmailField(_('email address'), unique=True, db_collation='C', db_index=True)
     username = models.CharField(max_length=30, unique=True)
     
-    # User profile fields
+
     phone_regex = RegexValidator(
-        regex=r'^\+?1?\d{9,15}$',
-        message="Phone number must be entered in the format: '+999999999'. Up to 15 digits allowed."
+        regex=r'^(98|97)\d{8}$',
+        message="Phone number must be 10 digits starting with 98 or 97."
     )
-    phone_number = models.CharField(validators=[phone_regex], max_length=17, blank=True)
-    address = models.CharField(max_length=255, blank=True)
-    city = models.CharField(max_length=100, blank=True)
-    country = models.CharField(max_length=100, blank=True)
-    postal_code = models.CharField(max_length=20, blank=True)
+    phone_number = models.CharField(validators=[phone_regex], max_length=10, blank=True)
     
-    # Location fields for proximity search
-    latitude = models.FloatField(null=True, blank=True)
-    longitude = models.FloatField(null=True, blank=True)
+    # Note: Location data (address, city, country, postal_code, latitude, longitude) 
+    # is managed by the separate UserLocation model for better separation of concerns
     
-    # Profile image
+
     profile_picture = models.ImageField(upload_to='profile_pics/', blank=True, null=True)
     
-    # Additional fields
+
     bio = models.TextField(blank=True, null=True)
     date_of_birth = models.DateField(null=True, blank=True)
     is_verified = models.BooleanField(default=False)
     current_semester = models.CharField(max_length=2, blank=True, null=True, help_text="Current semester (1-8)")
     
-    # Social media links
+
     facebook_url = models.URLField(blank=True, null=True)
     twitter_url = models.URLField(blank=True, null=True)
     linkedin_url = models.URLField(blank=True, null=True)
     
-    # Donation statistics
+
     successful_donations_count = models.PositiveIntegerField(default=0, help_text="Number of successful donations")
     
-    # Report count (verified reports against this user)
+
     report_count = models.PositiveIntegerField(default=0, help_text="Number of verified reports against this user")
     
-    # Ban tracking
+
     ban_count = models.PositiveIntegerField(default=0, help_text="Number of times user has been banned")
     is_banned = models.BooleanField(default=False, help_text="Whether user is currently banned")
     banned_at = models.DateTimeField(null=True, blank=True, help_text="When user was banned")
     ban_reason = models.TextField(blank=True, help_text="Reason for ban")
     
-    # Timestamps
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
@@ -85,6 +83,12 @@ class CustomUser(AbstractUser):
     
     def __str__(self):
         return self.email
+    
+    def save(self, *args, **kwargs):
+        """Ensure email is always stored in lowercase"""
+        if self.email:
+            self.email = self.email.lower()
+        super().save(*args, **kwargs)
     
     @property
     def full_name(self):
@@ -154,3 +158,59 @@ class UserLocation(models.Model):
     class Meta:
         verbose_name = _('User Location')
         verbose_name_plural = _('User Locations')
+
+
+class EmailVerificationToken(models.Model):
+    """Model to store email verification codes"""
+    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='email_verification_token')
+    code = models.CharField(max_length=6, unique=False)  # 6-digit code
+    email = models.EmailField()  # Store the email being verified
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)  # Track failed attempts
+    
+    def __str__(self):
+        return f"Email verification for {self.user.email}"
+    
+    def is_expired(self):
+        """Check if code has expired"""
+        from django.utils import timezone
+        return timezone.now() > self.expires_at
+    
+    def is_valid_attempt(self):
+        """Check if user has too many failed attempts"""
+        return self.attempts < 5  # Max 5 attempts
+    
+    class Meta:
+        verbose_name = _('Email Verification Token')
+        verbose_name_plural = _('Email Verification Tokens')
+
+
+class PasswordResetCode(models.Model):
+    """Model to store password reset codes (6-digit codes like email verification)"""
+    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='password_reset_code')
+    code = models.CharField(max_length=6, unique=False)  # 6-digit code
+    email = models.EmailField()  # Store the email for password reset
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+    reset_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)  # Track failed attempts
+    
+    def __str__(self):
+        return f"Password reset for {self.user.email}"
+    
+    def is_expired(self):
+        """Check if code has expired"""
+        from django.utils import timezone
+        return timezone.now() > self.expires_at
+    
+    def is_valid_attempt(self):
+        """Check if user has too many failed attempts"""
+        return self.attempts < 5  # Max 5 attempts
+    
+    class Meta:
+        verbose_name = _('Password Reset Code')
+        verbose_name_plural = _('Password Reset Codes')

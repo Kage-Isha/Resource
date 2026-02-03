@@ -7,24 +7,34 @@
 <div class="max-w-4xl mx-auto px-4 py-8">
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm overflow-hidden">
         <!-- Image/Preview -->
-        <div class="h-80 bg-gradient-to-br from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 flex items-center justify-center relative overflow-hidden">
+        <div
+            class="h-80 bg-gradient-to-br from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 flex items-center justify-center relative overflow-hidden">
             {% if material.material_type == 'book' and material.book_image %}
-                <img src="{{ material.book_image.url }}" alt="{{ material.title }}" class="w-full h-full object-cover">
+            <img src="{{ material.book_image.url }}" alt="{{ material.title }}" class="w-full h-full object-cover">
             {% else %}
-                <div class="text-center">
-                    {% if material.material_type == 'book' %}
-                        <i class="fas fa-book text-9xl text-primary-600 dark:text-primary-400 mb-4"></i>
-                    {% else %}
-                        <i class="fas fa-download text-9xl text-secondary-600 dark:text-secondary-400 mb-4"></i>
-                    {% endif %}
-                </div>
+            <div class="text-center">
+                {% if material.material_type == 'book' %}
+                <i class="fas fa-book text-9xl text-primary-600 dark:text-primary-400 mb-4"></i>
+                {% else %}
+                <i class="fas fa-download text-9xl text-secondary-600 dark:text-secondary-400 mb-4"></i>
+                {% endif %}
+            </div>
             {% endif %}
-            
-            <!-- Type Badge -->
-            <div class="absolute top-4 right-4">
-                <span class="px-4 py-2 rounded-full text-sm font-medium {% if material.material_type == 'book' %}bg-green-100 text-green-700{% else %}bg-blue-100 text-blue-700{% endif %}">
+
+            <!-- Type Badge and Report Button -->
+            <div class="absolute top-4 right-4 flex items-center gap-2">
+                <span
+                    class="px-4 py-2 rounded-full text-sm font-medium {% if material.material_type == 'book' %}bg-green-100 text-green-700{% else %}bg-blue-100 text-blue-700{% endif %}">
                     {% if material.material_type == 'book' %}Physical Book{% else %}PDF Document{% endif %}
                 </span>
+                {% if material.donor != user %}
+                <button data-report-type="material" data-report-id="{{ material.id }}"
+                    data-report-username="{{ material.donor.username }}"
+                    class="report-btn p-2 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full shadow-sm transition-all"
+                    title="Report this material">
+                    <i class="fas fa-flag text-gray-500 dark:text-gray-400"></i>
+                </button>
+                {% endif %}
             </div>
         </div>
 
@@ -62,14 +72,16 @@
             <!-- Donor Info -->
             <div class="border-t border-gray-200 dark:border-gray-700 pt-6 mb-6">
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-3">Donated by</h3>
-                <a href="{% url 'core:profile' material.donor.username %}" 
-                   class="flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-700 p-3 rounded-lg transition-all">
+                <a href="{% url 'core:profile' material.donor.username %}"
+                    class="flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-700 p-3 rounded-lg transition-all">
                     {% if material.donor.profile_picture %}
-                        <img src="{{ material.donor.profile_picture.url }}" alt="{{ material.donor.username }}" class="w-12 h-12 rounded-full object-cover">
+                    <img src="{{ material.donor.profile_picture.url }}" alt="{{ material.donor.username }}"
+                        class="w-12 h-12 rounded-full object-cover">
                     {% else %}
-                        <div class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-white font-medium">
-                            {{ material.donor.get_initials }}
-                        </div>
+                    <div
+                        class="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-white font-medium">
+                        {{ material.donor.get_initials }}
+                    </div>
                     {% endif %}
                     <div>
                         <p class="font-semibold text-gray-900 dark:text-white">{{ material.donor.username }}</p>
@@ -86,110 +98,163 @@
             {% if material.donor != user %}
             <div class="border-t border-gray-200 dark:border-gray-700 pt-6" x-data="{ showRequestForm: false }">
                 {% if material.material_type == 'book' %}
-                    {% if user_request %}
-                        <!-- User already has a request for this material -->
-                        <div class="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                            {% if user_request.status == 'rejected' %}
-                                <div class="flex items-start gap-3">
-                                    <i class="fas fa-times-circle text-red-500 text-xl mt-0.5"></i>
-                                    <div>
-                                        <p class="font-semibold text-gray-900 dark:text-white">Request Rejected</p>
-                                        <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                            Your previous request for this material was rejected by the donor. You cannot request it again.
-                                        </p>
-                                        <a href="{% url 'materials:my_requests' %}" class="text-primary-600 dark:text-primary-400 hover:underline text-sm mt-2 inline-block">
-                                            View My Requests →
-                                        </a>
-                                    </div>
-                                </div>
-                            {% elif user_request.status == 'pending' %}
-                                <div class="flex items-start gap-3">
-                                    <i class="fas fa-clock text-yellow-500 text-xl mt-0.5"></i>
-                                    <div>
-                                        <p class="font-semibold text-gray-900 dark:text-white">Request Pending</p>
-                                        <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                            Your request is waiting for the donor's response.
-                                        </p>
-                                        <a href="{% url 'materials:my_requests' %}" class="text-primary-600 dark:text-primary-400 hover:underline text-sm mt-2 inline-block">
-                                            View My Requests →
-                                        </a>
-                                    </div>
-                                </div>
-                            {% elif user_request.status == 'approved' %}
-                                <div class="flex items-start gap-3">
-                                    <i class="fas fa-check-circle text-green-500 text-xl mt-0.5"></i>
-                                    <div>
-                                        <p class="font-semibold text-gray-900 dark:text-white">Request Approved!</p>
-                                        <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                            Your request has been approved. Chat with the donor to coordinate the handover.
-                                        </p>
-                                        <a href="{% url 'materials:my_requests' %}" class="text-primary-600 dark:text-primary-400 hover:underline text-sm mt-2 inline-block">
-                                            Go to Chat →
-                                        </a>
-                                    </div>
-                                </div>
-                            {% elif user_request.status == 'on_hold' %}
-                                <div class="flex items-start gap-3">
-                                    <i class="fas fa-pause-circle text-gray-500 text-xl mt-0.5"></i>
-                                    <div>
-                                        <p class="font-semibold text-gray-900 dark:text-white">Request On Hold</p>
-                                        <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                            Your request is on hold while another request is being processed.
-                                        </p>
-                                    </div>
-                                </div>
-                            {% else %}
-                                <div class="flex items-start gap-3">
-                                    <i class="fas fa-info-circle text-blue-500 text-xl mt-0.5"></i>
-                                    <div>
-                                        <p class="font-semibold text-gray-900 dark:text-white">Request Status: {{ user_request.get_status_display }}</p>
-                                        <a href="{% url 'materials:my_requests' %}" class="text-primary-600 dark:text-primary-400 hover:underline text-sm mt-2 inline-block">
-                                            View My Requests →
-                                        </a>
-                                    </div>
-                                </div>
-                            {% endif %}
+                {% if user_request %}
+                <!-- User already has a request for this material -->
+                <div class="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                    {% if user_request.status == 'rejected' %}
+                    <div class="flex items-start gap-3">
+                        <i class="fas fa-times-circle text-red-500 text-xl mt-0.5"></i>
+                        <div>
+                            <p class="font-semibold text-gray-900 dark:text-white">Request Rejected</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                                Your previous request for this material was rejected by the donor. You cannot request it
+                                again.
+                            </p>
+                            <a href="{% url 'materials:my_requests' %}"
+                                class="text-primary-600 dark:text-primary-400 hover:underline text-sm mt-2 inline-block">
+                                View My Requests →
+                            </a>
                         </div>
+                    </div>
+                    {% elif user_request.status == 'pending' %}
+                    <div class="flex items-start gap-3">
+                        <i class="fas fa-clock text-yellow-500 text-xl mt-0.5"></i>
+                        <div>
+                            <p class="font-semibold text-gray-900 dark:text-white">Request Pending</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                                Your request is waiting for the donor's response.
+                            </p>
+                            <a href="{% url 'materials:my_requests' %}"
+                                class="text-primary-600 dark:text-primary-400 hover:underline text-sm mt-2 inline-block">
+                                View My Requests →
+                            </a>
+                        </div>
+                    </div>
+                    {% elif user_request.status == 'approved' %}
+                    <div class="flex items-start gap-3">
+                        <i class="fas fa-check-circle text-green-500 text-xl mt-0.5"></i>
+                        <div>
+                            <p class="font-semibold text-gray-900 dark:text-white">Request Approved!</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                                Your request has been approved. Chat with the donor to coordinate the handover.
+                            </p>
+                            <a href="{% url 'materials:my_requests' %}"
+                                class="text-primary-600 dark:text-primary-400 hover:underline text-sm mt-2 inline-block">
+                                Go to Chat →
+                            </a>
+                        </div>
+                    </div>
+                    {% elif user_request.status == 'on_hold' %}
+                    <div class="flex items-start gap-3">
+                        <i class="fas fa-pause-circle text-gray-500 text-xl mt-0.5"></i>
+                        <div>
+                            <p class="font-semibold text-gray-900 dark:text-white">Request On Hold</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                                Your request is on hold while another request is being processed.
+                            </p>
+                        </div>
+                    </div>
                     {% else %}
-                        <!-- No existing request, show request form -->
-                        <div x-show="!showRequestForm">
-                            <button @click="showRequestForm = true" 
-                                    class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
-                                <i class="fas fa-heart"></i>
-                                <span>Request This Book</span>
-                            </button>
+                    <div class="flex items-start gap-3">
+                        <i class="fas fa-info-circle text-blue-500 text-xl mt-0.5"></i>
+                        <div>
+                            <p class="font-semibold text-gray-900 dark:text-white">Request Status: {{
+                                user_request.get_status_display }}</p>
+                            <a href="{% url 'materials:my_requests' %}"
+                                class="text-primary-600 dark:text-primary-400 hover:underline text-sm mt-2 inline-block">
+                                View My Requests →
+                            </a>
                         </div>
-                        <div x-show="showRequestForm" x-cloak class="space-y-4">
-                            <form method="post" action="{% url 'materials:request' material.id %}">
-                                {% csrf_token %}
-                                <textarea name="message" 
-                                          placeholder="Add a message to the donor (optional)" 
-                                          class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none" 
-                                          rows="3"></textarea>
-                                <div class="flex gap-3 mt-4">
-                                    <button type="submit" class="flex-1 bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
-                                        Send Request
-                                    </button>
-                                    <button type="button" @click="showRequestForm = false" class="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold py-3 px-6 rounded-lg transition duration-300">
+                    </div>
+                    {% endif %}
+                </div>
+                {% else %}
+                <!-- No existing request, show request form -->
+                {% if not user_has_location %}
+                <!-- User needs to set location first -->
+                <div x-data="{ showLocationWarning: false }">
+                    <button @click="showLocationWarning = true"
+                        class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                        <i class="fas fa-heart"></i>
+                        <span>Request This Book</span>
+                    </button>
+
+                    <!-- Location Warning Modal -->
+                    <div x-show="showLocationWarning" x-cloak
+                        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+                        @click.self="showLocationWarning = false">
+                        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full p-6 transform transition-all"
+                            @click.stop>
+                            <div class="text-center">
+                                <div
+                                    class="w-16 h-16 bg-yellow-100 dark:bg-yellow-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                                    <i class="fas fa-map-marker-alt text-3xl text-yellow-600 dark:text-yellow-400"></i>
+                                </div>
+                                <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Location Required</h3>
+                                <p class="text-gray-600 dark:text-gray-400 mb-6">
+                                    To request physical books, you need to set your location first.
+                                    This helps donors find requesters within their area (2.5km radius).
+                                </p>
+                                <div class="flex gap-3">
+                                    <button @click="showLocationWarning = false"
+                                        class="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold py-3 px-4 rounded-lg transition duration-300">
                                         Cancel
                                     </button>
+                                    <a href="{% url 'accounts:location_edit' %}"
+                                        class="flex-1 bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                                        <i class="fas fa-location-arrow"></i>
+                                        Set Location
+                                    </a>
                                 </div>
-                            </form>
+                            </div>
                         </div>
-                    {% endif %}
+                    </div>
+                </div>
                 {% else %}
-                    <a href="{% url 'materials:download' material.id %}" 
-                       class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
-                        <i class="fas fa-download"></i>
-                        <span>Download PDF</span>
-                    </a>
+                <!-- User has location, show normal request form -->
+                <div x-data="{ showRequestForm: false }">
+                    <div x-show="!showRequestForm">
+                        <button @click="showRequestForm = true"
+                            class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                            <i class="fas fa-heart"></i>
+                            <span>Request This Book</span>
+                        </button>
+                    </div>
+                    <div x-show="showRequestForm" x-cloak class="space-y-4">
+                        <form method="post" action="{% url 'materials:request' material.id %}">
+                            {% csrf_token %}
+                            <textarea name="message" placeholder="Add a message to the donor (optional)"
+                                class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
+                                rows="3"></textarea>
+                            <div class="flex gap-3 mt-4">
+                                <button type="submit"
+                                    class="flex-1 bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                                    Send Request
+                                </button>
+                                <button type="button" @click="showRequestForm = false"
+                                    class="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold py-3 px-6 rounded-lg transition duration-300">
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% endif %}
+                {% endif %}
+                {% else %}
+                <a href="{% url 'materials:download' material.id %}"
+                    class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center gap-2">
+                    <i class="fas fa-download"></i>
+                    <span>Download PDF</span>
+                </a>
                 {% endif %}
             </div>
             {% else %}
             <div class="border-t border-gray-200 dark:border-gray-700 pt-6">
                 <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
                     <p class="text-blue-800 dark:text-blue-300 font-medium">This is your donation</p>
-                    <a href="{% url 'materials:my_donations' %}" class="text-blue-600 dark:text-blue-400 hover:underline text-sm mt-1 inline-block">
+                    <a href="{% url 'materials:my_donations' %}"
+                        class="text-blue-600 dark:text-blue-400 hover:underline text-sm mt-1 inline-block">
                         Manage in My Donations →
                     </a>
                 </div>
@@ -200,6 +265,23 @@
 </div>
 
 <style>
-    [x-cloak] { display: none !important; }
+    [x-cloak] {
+        display: none !important;
+    }
 </style>
+
+<script>
+    // Report button handler using data attributes
+    document.addEventListener('DOMContentLoaded', function () {
+        const reportBtn = document.querySelector('.report-btn');
+        if (reportBtn) {
+            reportBtn.addEventListener('click', function () {
+                const type = this.dataset.reportType;
+                const id = this.dataset.reportId;
+                const username = this.dataset.reportUsername;
+                openReportModal(type, id, username);
+            });
+        }
+    });
+</script>
 {% endblock %}

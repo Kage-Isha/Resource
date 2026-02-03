@@ -41,6 +41,11 @@ class ConversationAdmin(admin.ModelAdmin):
     list_display = ('id', 'get_participants', 'created_at', 'updated_at')
     list_filter = ('created_at', 'updated_at')
     
+    def get_queryset(self, request):
+        """Optimize queryset to prevent N+1 queries"""
+        qs = super().get_queryset(request)
+        return qs.prefetch_related('participants')
+    
     def get_participants(self, obj):
         return ', '.join([user.username for user in obj.participants.all()])
     get_participants.short_description = 'Participants'

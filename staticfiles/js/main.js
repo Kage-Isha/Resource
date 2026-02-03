@@ -3,38 +3,17 @@
  * Handles client-side interactions and UI enhancements
  */
 
-document.addEventListener('DOMContentLoaded', function() {
-    // Initialize tooltips
+document.addEventListener('DOMContentLoaded', function () {
     initTooltips();
-    
-    // Initialize dropdowns
     initDropdowns();
-    
-    // Initialize modals
     initModals();
-    
-    // Initialize tabs
     initTabs();
-    
-    // Initialize file upload preview
     initFileUploadPreview();
-    
-    // Initialize form validation
     initFormValidation();
-    
-    // Initialize location autocomplete
     initLocationAutocomplete();
-    
-    // Initialize material search
     initMaterialSearch();
-    
-    // Initialize notifications
     initNotifications();
-    
-    // Initialize dark mode toggle
     initDarkModeToggle();
-    
-    // Initialize AJAX CSRF token setup
     setupCSRFToken();
 });
 
@@ -60,7 +39,7 @@ function initTooltips() {
  */
 function initDropdowns() {
     // Close dropdowns when clicking outside
-    document.addEventListener('click', function(event) {
+    document.addEventListener('click', function (event) {
         const dropdowns = document.querySelectorAll('.dropdown');
         dropdowns.forEach(dropdown => {
             if (!dropdown.contains(event.target)) {
@@ -69,10 +48,10 @@ function initDropdowns() {
             }
         });
     });
-    
+
     // Toggle dropdown on button click
     document.querySelectorAll('.dropdown-toggle').forEach(button => {
-        button.addEventListener('click', function(e) {
+        button.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
             const menu = this.nextElementSibling;
@@ -95,7 +74,7 @@ function initModals() {
                 modal.classList.add('hidden');
             });
         }
-        
+
         // Close when clicking outside the modal content
         modal.addEventListener('click', (e) => {
             if (e.target === modal) {
@@ -103,10 +82,10 @@ function initModals() {
             }
         });
     });
-    
+
     // Open modals
     document.querySelectorAll('[data-toggle="modal"]').forEach(button => {
-        button.addEventListener('click', function() {
+        button.addEventListener('click', function () {
             const target = this.getAttribute('data-target');
             const modal = document.querySelector(target);
             if (modal) {
@@ -124,17 +103,17 @@ function initModals() {
  */
 function initTabs() {
     document.querySelectorAll('[data-tab]').forEach(tab => {
-        tab.addEventListener('click', function(e) {
+        tab.addEventListener('click', function (e) {
             e.preventDefault();
             const tabGroup = this.closest('.tab-group');
             const tabId = this.getAttribute('data-tab');
-            
+
             // Update active tab
             tabGroup.querySelectorAll('.tab').forEach(t => {
                 t.classList.remove('active');
             });
             this.classList.add('active');
-            
+
             // Show corresponding tab content
             const tabContent = tabGroup.nextElementSibling;
             if (tabContent && tabContent.classList.contains('tab-content')) {
@@ -156,14 +135,14 @@ function initFileUploadPreview() {
         const input = upload.querySelector('input[type="file"]');
         const preview = upload.querySelector('.file-upload-preview');
         const removeBtn = upload.querySelector('.file-upload-remove');
-        
+
         if (input && preview) {
-            input.addEventListener('change', function() {
+            input.addEventListener('change', function () {
                 const file = this.files[0];
                 if (file) {
                     if (file.type.startsWith('image/')) {
                         const reader = new FileReader();
-                        reader.onload = function(e) {
+                        reader.onload = function (e) {
                             preview.innerHTML = `<img src="${e.target.result}" class="max-h-40 mx-auto">`;
                             if (removeBtn) removeBtn.classList.remove('hidden');
                         };
@@ -175,9 +154,9 @@ function initFileUploadPreview() {
                 }
             });
         }
-        
+
         if (removeBtn) {
-            removeBtn.addEventListener('click', function(e) {
+            removeBtn.addEventListener('click', function (e) {
                 e.preventDefault();
                 if (input) input.value = '';
                 if (preview) preview.textContent = 'No file selected';
@@ -193,14 +172,14 @@ function initFileUploadPreview() {
 function initFormValidation() {
     // Add validation classes on form submission
     document.querySelectorAll('form[novalidate]').forEach(form => {
-        form.addEventListener('submit', function(e) {
+        form.addEventListener('submit', function (e) {
             if (!this.checkValidity()) {
                 e.preventDefault();
                 e.stopPropagation();
-                
+
                 // Add was-validated class to show validation messages
                 this.classList.add('was-validated');
-                
+
                 // Scroll to first invalid field
                 const invalidField = this.querySelector(':invalid');
                 if (invalidField) {
@@ -210,10 +189,10 @@ function initFormValidation() {
             }
         });
     });
-    
+
     // Real-time validation on input
     document.querySelectorAll('input, textarea, select').forEach(input => {
-        input.addEventListener('input', function() {
+        input.addEventListener('input', function () {
             if (this.checkValidity()) {
                 this.classList.remove('is-invalid');
                 this.classList.add('is-valid');
@@ -235,28 +214,28 @@ function initLocationAutocomplete() {
             types: ['geocode'],
             componentRestrictions: { country: 'np' } // Default to Nepal, can be made configurable
         });
-        
-        autocomplete.addListener('place_changed', function() {
+
+        autocomplete.addListener('place_changed', function () {
             const place = autocomplete.getPlace();
             if (!place.geometry) {
                 return;
             }
-            
+
             // Update hidden fields with location data
             const lat = place.geometry.location.lat();
             const lng = place.geometry.location.lng();
-            
+
             document.getElementById('latitude').value = lat;
             document.getElementById('longitude').value = lng;
-            
+
             // Extract address components
             let address = '';
             let city = '';
             let country = '';
-            
+
             for (const component of place.address_components) {
                 const componentType = component.types[0];
-                
+
                 switch (componentType) {
                     case 'street_number':
                         address = component.long_name;
@@ -272,7 +251,7 @@ function initLocationAutocomplete() {
                         break;
                 }
             }
-            
+
             // Update form fields
             if (document.getElementById('city')) {
                 document.getElementById('city').value = city;
@@ -293,25 +272,25 @@ function initLocationAutocomplete() {
 function initMaterialSearch() {
     const searchInput = document.getElementById('material-search');
     if (!searchInput) return;
-    
+
     let timeoutId;
-    
-    searchInput.addEventListener('input', function() {
+
+    searchInput.addEventListener('input', function () {
         clearTimeout(timeoutId);
         const searchTerm = this.value.trim();
-        
+
         if (searchTerm.length < 2) {
             // Clear results if search term is too short
             updateSearchResults([]);
             return;
         }
-        
+
         // Show loading state
         const searchContainer = this.closest('.search-container');
         if (searchContainer) {
             searchContainer.classList.add('search-loading');
         }
-        
+
         // Debounce the search
         timeoutId = setTimeout(() => {
             fetch(`/api/materials/search?q=${encodeURIComponent(searchTerm)}`, {
@@ -320,32 +299,32 @@ function initMaterialSearch() {
                     'Accept': 'application/json'
                 }
             })
-            .then(response => response.json())
-            .then(data => {
-                updateSearchResults(data.results || []);
-            })
-            .catch(error => {
-                console.error('Search error:', error);
-                updateSearchResults([]);
-            })
-            .finally(() => {
-                if (searchContainer) {
-                    searchContainer.classList.remove('search-loading');
-                }
-            });
+                .then(response => response.json())
+                .then(data => {
+                    updateSearchResults(data.results || []);
+                })
+                .catch(error => {
+                    console.error('Search error:', error);
+                    updateSearchResults([]);
+                })
+                .finally(() => {
+                    if (searchContainer) {
+                        searchContainer.classList.remove('search-loading');
+                    }
+                });
         }, 300);
     });
-    
+
     function updateSearchResults(results) {
         const resultsContainer = document.getElementById('search-results');
         if (!resultsContainer) return;
-        
+
         if (results.length === 0) {
             resultsContainer.innerHTML = '<div class="p-4 text-gray-500">No results found</div>';
             resultsContainer.classList.remove('hidden');
             return;
         }
-        
+
         const resultsHTML = results.map(result => `
             <a href="${result.url}" class="block p-3 hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-600">
                 <div class="flex items-center">
@@ -363,7 +342,7 @@ function initMaterialSearch() {
                 </div>
             </a>
         `).join('');
-        
+
         resultsContainer.innerHTML = resultsHTML;
         resultsContainer.classList.remove('hidden');
     }
@@ -383,10 +362,10 @@ function initNotifications() {
             }, 300);
         }, 5000);
     });
-    
+
     // Close button for notifications
     document.querySelectorAll('[data-dismiss="alert"]').forEach(button => {
-        button.addEventListener('click', function() {
+        button.addEventListener('click', function () {
             const alert = this.closest('.alert');
             if (alert) {
                 alert.style.opacity = '0';
@@ -404,19 +383,19 @@ function initNotifications() {
 function initDarkModeToggle() {
     const darkModeToggle = document.getElementById('dark-mode-toggle');
     if (!darkModeToggle) return;
-    
+
     // Check for saved user preference, if any, on load
-    const savedTheme = localStorage.getItem('theme') || 
-                      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    
+    const savedTheme = localStorage.getItem('theme') ||
+        (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
     // Apply the saved theme
     if (savedTheme === 'dark') {
         document.documentElement.classList.add('dark');
         darkModeToggle.checked = true;
     }
-    
+
     // Toggle theme on button click
-    darkModeToggle.addEventListener('change', function() {
+    darkModeToggle.addEventListener('change', function () {
         if (this.checked) {
             document.documentElement.classList.add('dark');
             localStorage.setItem('theme', 'dark');
@@ -437,11 +416,11 @@ function setupCSRFToken() {
         $.ajaxSetup({
             headers: { 'X-CSRFToken': csrftoken.value }
         });
-        
+
         // For Fetch API
         const csrfToken = csrftoken.value;
         const originalFetch = window.fetch;
-        window.fetch = function(resource, options = {}) {
+        window.fetch = function (resource, options = {}) {
             options.headers = {
                 ...options.headers,
                 'X-CSRFToken': csrfToken,
@@ -457,9 +436,9 @@ function setupCSRFToken() {
  */
 function debounce(func, wait, immediate) {
     let timeout;
-    return function() {
+    return function () {
         const context = this, args = arguments;
-        const later = function() {
+        const later = function () {
             timeout = null;
             if (!immediate) func.apply(context, args);
         };
@@ -475,7 +454,7 @@ function debounce(func, wait, immediate) {
  */
 function throttle(func, limit) {
     let inThrottle;
-    return function() {
+    return function () {
         const args = arguments;
         const context = this;
         if (!inThrottle) {

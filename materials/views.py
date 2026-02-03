@@ -40,16 +40,8 @@ def browse_materials_view(request):
     
     # Filter physical books by 5km radius if user has location
     if request.user.is_authenticated:
-        # First check CustomUser model for location
-        if request.user.latitude and request.user.longitude:
-            user_has_location = True
-            lat = request.user.latitude
-            lon = request.user.longitude
-            import logging
-            logger = logging.getLogger(__name__)
-            logger.debug(f"User {request.user.username} location from CustomUser: {lat}, {lon}")
-        # Then check UserLocation model
-        elif hasattr(request.user, 'user_location'):
+        # Check UserLocation model for location data
+        if hasattr(request.user, 'user_location'):
             try:
                 user_location = request.user.user_location
                 if user_location.latitude and user_location.longitude:
@@ -104,15 +96,27 @@ def material_detail_view(request, material_id):
     
     # Check if user has an existing request for this material
     user_request = None
+    user_has_location = False
+    
     if request.user.is_authenticated:
         user_request = MaterialRequest.objects.filter(
             material=material,
             requester=request.user
         ).first()
+        
+        # Check if user has location set (needed for book requests)
+        if hasattr(request.user, 'user_location'):
+            try:
+                user_location = request.user.user_location
+                if user_location.latitude and user_location.longitude:
+                    user_has_location = True
+            except Exception:
+                pass
     
     return render(request, 'materials/detail.html', {
         'material': material,
-        'user_request': user_request
+        'user_request': user_request,
+        'user_has_location': user_has_location
     })
 
 
@@ -210,6 +214,25 @@ def request_material_view(request, material_id):
     if request.method == 'POST':
         message = request.POST.get('message', '')
         
+        # For physical books, check if user has location set
+        if material.material_type == 'book':
+            user_has_location = False
+            if hasattr(request.user, 'user_location'):
+                try:
+                    user_location = request.user.user_location
+                    if user_location.latitude and user_location.longitude:
+                        user_has_location = True
+                except Exception:
+                    pass
+            
+            if not user_has_location:
+                messages.warning(
+                    request, 
+                    'You need to set your location before requesting physical books. '
+                    'Please update your location and try again.'
+                )
+                return redirect('accounts:location_edit')
+        
         # Check if user already has a request for this material
         existing_request = MaterialRequest.objects.filter(
             material=material,
@@ -226,6 +249,7 @@ def request_material_view(request, material_id):
             message=message
         )
         
+        messages.success(request, 'Your request has been sent to the donor!')
         return redirect('materials:detail', material_id=material_id)
     
     return redirect('materials:detail', material_id=material_id)

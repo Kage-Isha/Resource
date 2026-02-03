@@ -156,38 +156,6 @@ class Like(models.Model):
     def __str__(self):
         return f"{self.user.username} likes {self.post}"
 
-    def save(self, *args, **kwargs):
-        from django.db.models import F
-        import logging
-        logger = logging.getLogger(__name__)
-        
-        try:
-            is_new = self.pk is None
-            super().save(*args, **kwargs)
-            # Use atomic F() expression to avoid race conditions
-            if is_new:
-                Post.objects.filter(pk=self.post_id).update(
-                    like_count=F('like_count') + 1
-                )
-        except Exception as e:
-            logger.error(f"Error saving like: {e}", exc_info=True)
-            raise
-
-    def delete(self, *args, **kwargs):
-        from django.db.models import F
-        import logging
-        logger = logging.getLogger(__name__)
-        
-        try:
-            post_id = self.post_id
-            super().delete(*args, **kwargs)
-            # Use atomic F() expression to avoid race conditions
-            Post.objects.filter(pk=post_id).update(
-                like_count=F('like_count') - 1
-            )
-        except Exception as e:
-            logger.error(f"Error deleting like: {e}", exc_info=True)
-            raise
 
 class Comment(models.Model):
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='comments')
@@ -221,15 +189,15 @@ class Comment(models.Model):
             raise
 
     def delete(self, *args, **kwargs):
-        from django.db.models import F
+        from django.db.models import F, Q
         import logging
         logger = logging.getLogger(__name__)
         
         try:
             post_id = self.post_id
             super().delete(*args, **kwargs)
-            # Use atomic F() expression to avoid race conditions
-            Post.objects.filter(pk=post_id).update(
+            # Use atomic F() expression to avoid race conditions, with bounds checking
+            Post.objects.filter(pk=post_id).filter(Q(comment_count__gt=0)).update(
                 comment_count=F('comment_count') - 1
             )
         except Exception as e:
@@ -274,8 +242,8 @@ class Conversation(models.Model):
     participants = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='conversations')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    last_message = models.ForeignKey('Message', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
-    
+    last_message = models.ForeignKey('Message', on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    is_deleted = models.BooleanField(db_index=True, default=False)
     class Meta:
         ordering = ['-updated_at']
         indexes = [
@@ -361,7 +329,7 @@ class Message(models.Model):
     # Reply to another message (like Messenger)
     reply_to = models.ForeignKey(
         'self',
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='replies',
@@ -426,7 +394,12 @@ class Message(models.Model):
             raise
     
     def _is_encrypted(self, content: str) -> bool:
-        """Check if content is already encrypted"""
+        """Check if content is already encrypted using the version marker"""
+        # Check for encryption marker prefix (most reliable)
+        if content.startswith('ENC:v1:'):
+            return True
+        
+        # Legacy check for backward compatibility with old encrypted messages
         try:
             import base64
             # Try to decode as base64
@@ -525,7 +498,7 @@ class ContactMessage(models.Model):
     message = models.TextField()
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='contact_messages',
@@ -537,7 +510,7 @@ class ContactMessage(models.Model):
     admin_reply = models.TextField(blank=True, help_text='Reply message sent to user')
     replied_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='contact_replies',
@@ -586,7 +559,7 @@ class Testimonial(models.Model):
     message = models.TextField(help_text='Testimonial message')
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='testimonials',
@@ -599,7 +572,7 @@ class Testimonial(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='approved_testimonials',
@@ -625,6 +598,11 @@ class Testimonial(models.Model):
             self.approved_at = timezone.now()
             self.save(update_fields=['is_approved', 'approved_by', 'approved_at'])
 
+
+# NOTE: The following imports are intentionally placed at the bottom of this file
+# to avoid circular import issues between core models and material/report models.
+# These models depend on core models (Post, User, etc.) so they must be imported
+# after all core model definitions are complete.
 
 # Import material models
 from .material_models import (
